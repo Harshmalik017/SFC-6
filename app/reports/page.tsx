@@ -1,5 +1,7 @@
 import fs from "fs";
 import path from "path";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { ReportsBrowser } from "@/components/reports-browser";
 
 export default function Reports() {
@@ -8,10 +10,26 @@ export default function Reports() {
     "utf8",
   );
   const blocks = note.split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean);
+  const samples = [
+    { label: "Aaspur — Gram Panchayat", district: "Bareilly", href: "/gp/bareilly/aalampur-jafarabad/aaspur" },
+    { label: "Bakshi Ka Talab — Kshetra Panchayat", district: "Lucknow", href: "/block/lucknow/bakshi-ka-talab" },
+    { label: "Agra — Jila Panchayat", district: "Agra", href: "/district/agra" },
+    { label: "NP Dasna — Nagar Panchayat", district: "Ghaziabad", href: "/urban/ghaziabad/not-yet-classified/dasna" },
+  ];
 
   return (
     <div className="space-y-8">
       <ReportsBrowser />
+      <section className="clay-panel rounded-[26px] p-5">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">API response samples</p>
+          <h2 className="mt-2 text-xl font-bold text-amber-950">Available prapatra data</h2>
+          <p className="mt-1 text-sm text-amber-900/65">Populated records from the supplied department document. Missing source fields remain unreported.</p>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {samples.map((sample) => <Link key={sample.href} href={sample.href} className="flex items-center justify-between rounded-2xl border border-white/80 bg-[#fffaf0] p-4 text-amber-950 shadow-clay-soft transition hover:-translate-y-0.5 hover:text-orange-800"><span><span className="font-semibold">{sample.label}</span><span className="mt-0.5 block text-xs text-amber-900/60">{sample.district} · Open populated factsheet</span></span><ArrowUpRight className="h-4 w-4" /></Link>)}
+        </div>
+      </section>
       <details className="clay-panel group rounded-[26px] p-5">
         <summary className="cursor-pointer list-none text-lg font-semibold text-amber-950 marker:hidden">
           <span className="flex items-center justify-between gap-4">

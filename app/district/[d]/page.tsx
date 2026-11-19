@@ -6,12 +6,13 @@ import { DISTRICTS } from "@/lib/districts";
 import { getLevel } from "@/lib/factsheet";
 import { blocksOf, bodiesOf, districtCounts, districtName } from "@/lib/locations";
 import { BODY_TYPES } from "@/lib/location-types";
+import { prapatraCounts } from "@/lib/prapatra-data";
 export const generateStaticParams = () => DISTRICTS.map((x) => ({ d: x.slug }));
 const chip = "rounded-full border px-3 py-1 text-sm hover:bg-muted";
 export default function District({ params: { d }, searchParams }: { params: { d: string }; searchParams: { view?: string } }) {
   const view = searchParams.view === "urban" ? "urban" : "rural";
   return (
-    <Factsheet level={getLevel("district")!} title={districtName(d)} crumbs={[{ label: "Uttar Pradesh", href: "/" }]} view={view} counts={districtCounts(d)}>
+    <Factsheet level={getLevel("district")!} title={districtName(d)} crumbs={[{ label: "Uttar Pradesh", href: "/" }]} view={view} counts={{ ...districtCounts(d), ...prapatraCounts("district", { d }) }}>
       {view === "rural" ? (
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><LayoutGrid className="h-5 w-5 text-orange-600" />Blocks (Kshetra Panchayats)</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">{blocksOf(d).map((b) => <Link key={b.slug} href={`/block/${d}/${b.slug}`} className={`${chip} border-white/80 bg-[#fffaf0] text-amber-950 shadow-clay-soft`}>{b.name}</Link>)}</CardContent></Card>
       ) : (
