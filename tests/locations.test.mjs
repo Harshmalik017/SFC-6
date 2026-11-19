@@ -47,3 +47,23 @@ test("each district has a public detail file with matching counts", () => {
     for (const u of detail.localBodies) assert.ok(TYPE_SLUGS.has(u.typeSlug), `${d.name}: ${u.typeSlug}`);
   }
 });
+
+test("canonical entity identifiers and compatibility routes are retained", () => {
+  const domain = fs.readFileSync(path.join(root, "lib/entity-domain.ts"), "utf8");
+  const reports = fs.readFileSync(path.join(root, "lib/reports.ts"), "utf8");
+  const tierPage = fs.readFileSync(path.join(root, "app/tier/[slug]/page.tsx"), "utf8");
+  const legacyNagarNikayPage = fs.readFileSync(path.join(root, "app/urban/[d]/[t]/[n]/page.tsx"), "utf8");
+  const canonicalNagarNikayPage = path.join(root, "app/nagar-nikay/[d]/[t]/[n]/page.tsx");
+
+  for (const id of ["gram-panchayat", "kshetra-panchayat", "jila-panchayat", "nagar-nikay"]) {
+    assert.match(domain, new RegExp(`"${id}"`));
+  }
+  assert.match(domain, /"zila-panchayat": "jila-panchayat"/);
+  assert.match(domain, /"urban-local-body": "nagar-nikay"/);
+  assert.match(reports, /jila-panchayat\.en\.json/);
+  assert.match(reports, /nagar-nikay\.en\.json/);
+  assert.match(reports, /findReport/);
+  assert.match(tierPage, /permanentRedirect/);
+  assert.match(legacyNagarNikayPage, /permanentRedirect\(`\/nagar-nikay\//);
+  assert.ok(fs.existsSync(canonicalNagarNikayPage));
+});

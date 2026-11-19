@@ -2,11 +2,11 @@
 
 ## 1. Background and Purpose of Information Collection
 
-The Sixth State Finance Commission has asked different tiers of local bodies to submit information through the SFC portal using their respective login IDs. The objective is to create a structured and comparable database for Urban Local Bodies, District Panchayats, Kshetra Panchayats and Gram Panchayats. The information being collected covers demographic profile, area, administrative structure, financial receipts, expenditure, infrastructure, services, audit position, liabilities and utilisation of grants. This will help the Commission understand the real financial position and functional needs of each tier before making its recommendations.
+The Sixth State Finance Commission has asked different tiers of local bodies to submit information through the SFC portal using their respective login IDs. The objective is to create a structured and comparable database for Nagar Nikay, District Panchayats, Kshetra Panchayats and Gram Panchayats. The information being collected covers demographic profile, area, administrative structure, financial receipts, expenditure, infrastructure, services, audit position, liabilities and utilisation of grants. This will help the Commission understand the real financial position and functional needs of each tier before making its recommendations.
 
-## 2. Basic Profile of Urban Local Bodies
+## 2. Basic Profile of Nagar Nikay
 
-For Urban Local Bodies, the format asks for the name of the district, type of body—Nagar Panchayat, Nagar Palika Parishad or Nagar Nigam—and the name of the local body. It also seeks the year of constitution, population as per Census 2011, social category-wise population, current area in square kilometres, year of last boundary revision, number of wards, number and area of slums, and schemes for self-employment of the urban poor. These details will help the Commission classify urban bodies according to size, population pressure, administrative spread and socio-economic burden.
+For Nagar Nikay, the format asks for the name of the district, type of body—Nagar Panchayat, Nagar Palika Parishad or Nagar Nigam—and the name of the local body. It also seeks the year of constitution, population as per Census 2011, social category-wise population, current area in square kilometres, year of last boundary revision, number of wards, number and area of slums, and schemes for self-employment of the urban poor. These details will help the Commission classify urban bodies according to size, population pressure, administrative spread and socio-economic burden.
 
 ## 3. Audit, Liabilities and Institutional Position of Urban Bodies
 
@@ -54,7 +54,7 @@ The Kshetra Panchayat format asks for funds received and utilised under various 
 
 ## 14. Usefulness for Vertical Devolution
 
-The data collected through the portal will help the Commission decide the overall share of State resources that should be devolved to local bodies. By comparing population, area, service responsibilities, existing revenue, expenditure, infrastructure gaps and liabilities, the Commission can assess the total financial requirement of local bodies. This will be useful for recommending how much financial support should flow from the State to Urban Local Bodies and Panchayati Raj Institutions as a whole.
+The data collected through the portal will help the Commission decide the overall share of State resources that should be devolved to local bodies. By comparing population, area, service responsibilities, existing revenue, expenditure, infrastructure gaps and liabilities, the Commission can assess the total financial requirement of local bodies. This will be useful for recommending how much financial support should flow from the State to Nagar Nikay and Panchayati Raj Institutions as a whole.
 
 ## 15. Usefulness for Horizontal Distribution
 

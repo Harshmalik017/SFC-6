@@ -134,7 +134,7 @@ function FormatDialog({ level, locationCounts, onClose }: { level: Level; locati
                   { label: "Districts", value: locationCounts.Districts },
                   { label: "Kshetra Panchayats (blocks)", value: locationCounts["Kshetra Panchayats (blocks)"] },
                   { label: "Gram Panchayats", value: locationCounts["Gram Panchayats"] },
-                  { label: "Urban local bodies", value: locationCounts["Urban local bodies (number)"] },
+                  { label: "Nagar Nikay", value: locationCounts["Nagar Nikay (number)"] },
                   { label: "Nagar Nigam", value: locationCounts["Nagar Nigam"] },
                   { label: "Nagar Palika Parishad", value: locationCounts["Nagar Palika Parishad"] },
                   { label: "Nagar Panchayat", value: locationCounts["Nagar Panchayat"] },
@@ -155,7 +155,7 @@ function FormatDialog({ level, locationCounts, onClose }: { level: Level; locati
           {isDistrict && (
             <Card>
               <CardHeader>
-                <CardTitle>{view === "rural" ? "Blocks (Kshetra Panchayats)" : "Urban local bodies"}</CardTitle>
+                <CardTitle>{view === "rural" ? "Blocks (Kshetra Panchayats)" : "Nagar Nikay"}</CardTitle>
                 <CardDescription>
                   {view === "rural"
                     ? "District block links appear here before the factsheet sections."

@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Downloads } from "@/components/fact-table";
 import { cn } from "@/lib/utils";
-import { REPORTS } from "@/lib/reports";
+import { findReport } from "@/lib/reports";
 
 export function ReportView({ id, onClose }: { id: string; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [lang, setLang] = useState<"hi" | "en">("hi");
   const [sel, setSel] = useState<number | "all">("all");
-  const selectedReport = REPORTS.find((report) => report.id === id);
+  const selectedReport = findReport(id);
   const report = selectedReport?.[lang];
 
   useEffect(() => {

@@ -5,7 +5,7 @@ import { Footer } from "@/components/footer";
 export const metadata: Metadata = {
   metadataBase: new URL("https://sfcsixth.vercel.app/"),
   title: "SFC Dashboard — Sixth State Finance Commission, UP",
-  description: "Location-wise factsheets for local bodies in Uttar Pradesh: District, Block, Gram Panchayat and Urban Local Body.",
+  description: "Location-wise factsheets for local bodies in Uttar Pradesh: District, Block, Gram Panchayat and Nagar Nikay.",
   openGraph: {
     title: "SFC Dashboard — Sixth State Finance Commission, UP",
     description: "Location-wise factsheets and local-body reports for Uttar Pradesh.",

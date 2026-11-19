@@ -1,6 +1,7 @@
-export const REPORTS = [
-  { id: "gram-panchayat", label: "Gram Panchayat form", icon: "tree" },
-  { id: "kshetra-panchayat", label: "Kshetra Panchayat form", icon: "blocks" },
-  { id: "zila-panchayat", label: "Zila Panchayat form", icon: "map" },
-  { id: "urban-local-body", label: "Urban Local Body form", icon: "city" },
-];
+import { ENTITY_DOMAINS, ENTITY_IDS } from "./entity-domain";
+
+export const REPORTS = ENTITY_IDS.map((id) => ({
+  id,
+  label: ENTITY_DOMAINS[id].reportLabel,
+  icon: id === "jila-panchayat" ? "map" : id === "kshetra-panchayat" ? "blocks" : ENTITY_DOMAINS[id].icon,
+}));

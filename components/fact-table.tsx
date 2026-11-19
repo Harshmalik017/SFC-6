@@ -6,11 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { nr, type Theme, type Tbl } from "@/lib/factsheet";
 import type { Counts } from "@/lib/locations";
 function save(name: string, mime: string, body: string) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + body], { type: mime + ";charset=utf-8" })); a.download = name; a.click(); URL.revokeObjectURL(a.href); }
-export function Downloads({ base, head, body }: { base: string; head: string[]; body: string[][] }) {
+export function Downloads({ base, head, body, json }: { base: string; head: string[]; body: string[][]; json?: unknown }) {
   const csv = () => save(`${base}.csv`, "text/csv", [head, ...body].map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n"));
   const esc = (c: string) => c.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const xls = () => save(`${base}.xls`, "application/vnd.ms-excel", `<table><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${body.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`);
-  return <div className="flex flex-wrap gap-2"><Button size="sm" variant="green" onClick={xls}><FileSpreadsheet className="h-4 w-4" />Excel</Button><Button size="sm" variant="green" onClick={csv}><FileText className="h-4 w-4" />CSV</Button></div>;
+  const jsonFile = () => { if (json !== undefined) save(`${base}.json`, "application/json", JSON.stringify(json, null, 2)); };
+  return <div className="flex flex-wrap gap-2"><Button size="sm" variant="green" onClick={xls}><FileSpreadsheet className="h-4 w-4" />Excel</Button><Button size="sm" variant="green" onClick={csv}><FileText className="h-4 w-4" />CSV</Button>{json !== undefined && <Button size="sm" variant="green" onClick={jsonFile}><FileText className="h-4 w-4" />JSON</Button>}</div>;
 }
 export function FactTable({ t, scope, counts = {}, showSource, theme }: { t: Tbl; scope: string; counts?: Counts; showSource: boolean; theme: Theme }) {
   const rows = t.rows.map(nr);

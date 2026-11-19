@@ -2951,7 +2951,7 @@
             {
               "level": 0,
               "serial_no": "5",
-              "item": "Contribution received by Gram Panchayats from the Zila Panchayat",
+              "item": "Contribution received by Gram Panchayats from the Jila Panchayat",
               "row_type": "data",
               "values": {
                 "3": null,
@@ -3640,7 +3640,7 @@
             {
               "level": 1,
               "serial_no": "1",
-              "item": "Expenditure against contribution received by Gram Panchayats from Zila Panchayat",
+              "item": "Expenditure against contribution received by Gram Panchayats from Jila Panchayat",
               "row_type": "data",
               "values": {
                 "3": null,

@@ -22,7 +22,7 @@ export function LocationPicker({ district = "", view = "rural" }: { district?: s
   const set = (fn: () => void) => { fn(); setB(""); setG(""); };
   const go = () => {
     if (view === "rural") r.push(g ? `/gp/${d}/${b}/${g}` : b ? `/block/${d}/${b}` : `/district/${d}?view=rural`);
-    else r.push(g ? `/urban/${d}/${b}/${g}` : `/district/${d}?view=urban`);
+    else r.push(g ? `/nagar-nikay/${d}/${b}/${g}` : `/district/${d}?view=urban`);
   };
   const l2 = view === "rural" ? (detail?.blocks ?? []) : BODY_TYPES;
   const l3 = view === "rural"

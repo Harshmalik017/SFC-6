@@ -13,7 +13,7 @@ export default function Home({ searchParams }: { searchParams: { view?: string }
     { label: "Districts", value: counts.Districts },
     { label: "Kshetra Panchayats (blocks)", value: counts["Kshetra Panchayats (blocks)"] },
     { label: "Gram Panchayats", value: counts["Gram Panchayats"] },
-    { label: "Urban local bodies", value: counts["Urban local bodies (number)"] },
+    { label: "Nagar Nikay", value: counts["Nagar Nikay (number)"] },
     { label: "Nagar Nigam", value: counts["Nagar Nigam"] },
     { label: "Nagar Palika Parishad", value: counts["Nagar Palika Parishad"] },
     { label: "Nagar Panchayat", value: counts["Nagar Panchayat"] },

@@ -1,7 +1,7 @@
 # Location files for dropdown flow
 **Source folder:** `data/locations/` was removed after conversion. The original workbooks are preserved in git history at commit `68116e0` (`git show 68116e0:data/locations/...`).
 - **Rural (District > Zilla Panchayat > Block Panchayat > Gram Panchayat):** `UP - District wise Detail Report/*.xlsx` (75 files). Columns used: District Code/Name, Zilla Panchayat Code/Name, Block Panchayat Code/Name, Gram Panchayat Code/Name.
-- **Urban (District > Local Body):** `403 Uttar Pradesh Assembly Constituency wise Report/**/*.xlsx` (483 files). Columns used: District Code/Name, Local Body Code/Name, Ward Number/Name. Codes that match a rural GP code are GPs and are excluded; the other 765 codes are urban local bodies (ULBs).
+- **Urban (District > Local Body):** `403 Uttar Pradesh Assembly Constituency wise Report/**/*.xlsx` (483 files). Columns used: District Code/Name, Local Body Code/Name, Ward Number/Name. Codes that match a rural GP code are GPs and are excluded; the other 765 codes are Nagar Nikay (ULBs).
 
 **Generated file:** `lib/locations.json` (about 2.1 MB). Shape: `districts[]` with `code`, `name`, `zillaPanchayat`, `blocks[]` (each with `gramPanchayats[]`) and `localBodies[]` (each with `type`, `wards`). Totals: 75 districts, 75 ZPs, 826 blocks, 57,694 GPs, 765 ULBs.
 
