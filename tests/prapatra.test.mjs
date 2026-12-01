@@ -92,6 +92,24 @@ test("canonical entity metadata matches department form counts", () => {
   assert.equal(ENTITY_DOMAINS["nagar-nikay"].formCount, 19);
 });
 
+test("formats catalog includes all 49 forms and every supplied input row", () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, "data/prapatra-catalog.json"), "utf8"));
+  const forms = catalog.flatMap((category) => category.forms);
+  assert.equal(catalog.length, 4);
+  assert.deepEqual(
+    catalog.map((category) => [category.id, category.forms.length]),
+    [
+      ["gram-panchayat", 12],
+      ["kshetra-panchayat", 6],
+      ["jila-panchayat", 12],
+      ["nagar-nikay", 19],
+    ],
+  );
+  assert.equal(forms.length, 49);
+  assert.equal(forms.reduce((total, form) => total + form.indicatorCount, 0), 907);
+  assert.ok(forms.every((form) => form.title && form.titleHi && form.indicators.length === form.indicatorCount));
+});
+
 test("response parser infers omitted entity type and preserves null values", () => {
   const parsed = parsePrapatraResponse(response);
   assert.equal(parsed.data[0].entity.entityType, "gram-panchayat");

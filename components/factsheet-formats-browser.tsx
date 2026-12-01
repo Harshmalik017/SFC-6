@@ -1,31 +1,58 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, BookOpen, Building2, Check, Compass, TreePine, X } from "lucide-react";
-import Image from "next/image";
+import { BookOpen, Check, FileText, ListChecks, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LevelIcon } from "@/components/level-icon";
-import { StateMap } from "@/components/state-map";
-import { CATS, LEVELS, type Level, type View } from "@/lib/factsheet";
-import { BODY_TYPES } from "@/lib/location-types";
-import type { Counts } from "@/lib/locations";
+import catalog from "@/data/prapatra-catalog.json";
+import { CATS, LEVELS, type Level } from "@/lib/factsheet";
 
-function FormatDialog({ level, locationCounts, onClose }: { level: Level; locationCounts: Counts; onClose: () => void }) {
+type CatalogIndicator = {
+  heading: string;
+  subheading: string | null;
+  label: string;
+  labelHi: string;
+  unit: string;
+};
+type CatalogForm = {
+  formNo: number;
+  title: string;
+  titleHi: string;
+  unit: string;
+  indicatorCount: number;
+  indicators: CatalogIndicator[];
+};
+type CatalogCategory = {
+  id: string;
+  label: string;
+  forms: CatalogForm[];
+};
+
+const categories = catalog as CatalogCategory[];
+const levelForCategory = (id: string) =>
+  LEVELS.find((item) => item.slug === (
+    id === "kshetra-panchayat" ? "block" :
+    id === "jila-panchayat" ? "district" :
+    id
+  )) as Level;
+
+function CatalogDialog({
+  category,
+  mode,
+  onClose,
+}: {
+  category: CatalogCategory;
+  mode: "collection" | "indicators" | "factsheet";
+  onClose: () => void;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [view, setView] = useState<View>("rural");
-  const dataset = level.views ? level.views[view] : level;
-  const theme = level.theme ?? {
-    hero: "from-orange-600 via-orange-500 to-amber-400",
-    pill: "bg-amber-100 text-amber-950 ring-amber-200",
-    accent: "text-orange-700",
-    heading: "text-orange-800",
-    card: "from-amber-100 to-orange-50",
-    glow: "shadow-orange-500/15",
-  };
-  const tables = dataset.tables;
-  const isHome = level.slug === "state";
-  const isDistrict = level.slug === "district";
+  const level = levelForCategory(category.id);
+  const tables = level.views?.rural.tables ?? level.tables;
+  const [expanded, setExpanded] = useState<number | null>(
+    mode === "indicators" ? category.forms[0]?.formNo ?? null : null,
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -39,7 +66,7 @@ function FormatDialog({ level, locationCounts, onClose }: { level: Level; locati
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="format-dialog-title"
+      aria-labelledby="catalog-dialog-title"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -49,243 +76,179 @@ function FormatDialog({ level, locationCounts, onClose }: { level: Level; locati
       }}
       className="fixed inset-0 m-auto max-h-[92dvh] w-[min(96vw,1120px)] max-w-none overflow-hidden rounded-[28px] border border-white/80 bg-[#f7f0e4] p-0 text-amber-950 shadow-clay-dialog backdrop:bg-amber-950/50"
     >
-      <header className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/80 bg-gradient-to-r ${theme.card} px-5 py-4`}>
+      <header className={`sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-amber-200/80 bg-gradient-to-r ${level.theme?.card ?? "from-amber-100 to-orange-50"} px-5 py-4`}>
         <div className="flex min-w-0 items-center gap-3">
-          <div className={`rounded-2xl bg-gradient-to-br ${theme.hero} p-2.5 text-white shadow-md`}>
+          <div className={`shrink-0 rounded-2xl bg-gradient-to-br ${level.theme?.hero ?? "from-orange-600 to-amber-400"} p-2.5 text-white shadow-md`}>
             <LevelIcon k={level.icon} className="h-6 w-6" />
           </div>
           <div className="min-w-0">
-            <p className={`text-[10px] font-bold uppercase tracking-[0.16em] ${theme.heading}`}>Factsheet format preview</p>
-            <h2 id="format-dialog-title" className="truncate text-lg font-bold text-amber-950">{level.label}</h2>
-            {level.blurb && <p className="truncate text-xs text-amber-900/60">{level.blurb}</p>}
+            <p className={`text-[10px] font-bold uppercase tracking-[0.16em] ${level.theme?.heading ?? "text-orange-800"}`}>
+              {mode === "collection"
+                ? "Data collection forms"
+                : mode === "indicators"
+                  ? "All indicators"
+                  : "Factsheet format"}
+            </p>
+            <h2 id="catalog-dialog-title" className="truncate text-lg font-bold text-amber-950">{category.label}</h2>
+            <p className="text-xs text-amber-900/60">
+              {category.forms.length} Prapatra forms · {category.forms.reduce((total, form) => total + form.indicatorCount, 0)} supplied input rows
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {level.views && !isHome && (
-            <div className="flex rounded-2xl border border-white/80 bg-[#fffaf0] p-1 shadow-[inset_3px_3px_7px_rgba(129,91,37,0.08),inset_-3px_-3px_7px_rgba(255,255,255,0.8)]" role="group" aria-label="Factsheet view">
-              {(["rural", "urban"] as View[]).map((item) => (
-                <button
-                  key={item}
-                  aria-pressed={view === item}
-                  className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${view === item ? `bg-gradient-to-br ${theme.hero} text-white shadow-clay-button` : "text-amber-900/65 hover:bg-white/70 hover:text-amber-950"}`}
-                  onClick={() => setView(item)}
-                >
-                  {item === "rural" ? <TreePine className="h-3.5 w-3.5" aria-hidden="true" /> : <Building2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {item === "rural" ? "Rural" : "Urban"}
-                </button>
-              ))}
-            </div>
-          )}
-          <Button variant="outline" size="icon" aria-label="Close format preview" onClick={onClose} autoFocus>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+        <Button variant="outline" size="icon" aria-label="Close" onClick={onClose} autoFocus>
+          <X className="h-4 w-4" />
+        </Button>
       </header>
 
-      <div className="max-h-[calc(92dvh-88px)] space-y-5 overflow-y-auto p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="warn">Structure preview · Department data not loaded</Badge>
-          {isHome ? (
-            <>
-              <Badge variant="secondary">Quick explorer</Badge>
-              <Badge variant="secondary">7 count cards</Badge>
-              <Badge variant="secondary">District map</Badge>
-            </>
-          ) : (
-            <>
-              <Badge variant="secondary">{tables.length} tables</Badge>
-              <Badge variant="secondary">{tables.reduce((total, table) => total + table.rows.length, 0)} indicators</Badge>
-            </>
-          )}
-          {level.views && <Badge className={theme.pill}>{view === "rural" ? "Rural" : "Urban"} format</Badge>}
-        </div>
-
-        <div className="space-y-5">
-          {isHome ? (
-            <div className="relative isolate space-y-5 overflow-hidden rounded-2xl p-3">
-              <Image
-                src="/images/uttar-pradesh-dashboard-hero.png"
-                alt=""
-                fill
-                sizes="(max-width: 1120px) 96vw, 1120px"
-                className="absolute inset-0 -z-10 h-full w-full object-cover opacity-30"
-              />
-              <div aria-hidden="true" className="absolute inset-0 -z-10 bg-white/45" />
-              <section className="rounded-2xl border border-white/80 bg-[#fffaf0] p-4 shadow-clay-soft">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className={`flex items-center gap-2 text-sm font-bold ${theme.heading}`}><Compass className="h-4 w-4" />Quick explorer</h3>
-                  <div className="flex rounded-xl border border-white/80 bg-[#f7f0e4] p-1" role="group" aria-label="Quick explorer area">
-                    {(["rural", "urban"] as View[]).map((area) => (
-                      <button key={area} type="button" aria-pressed={view === area} onClick={() => setView(area)} className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${view === area ? `bg-gradient-to-br ${theme.hero} text-white shadow-clay-button` : "text-amber-900/65 hover:bg-white/70"}`}>
-                        {area === "rural" ? <TreePine className="h-3.5 w-3.5" aria-hidden="true" /> : <Building2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                        {area === "rural" ? "Rural" : "Urban"}
-                      </button>
-                    ))}
+      <div className="max-h-[calc(92dvh-88px)] space-y-5 overflow-y-auto p-4 sm:p-5">
+        {mode === "collection" ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {category.forms.map((form) => (
+              <article key={form.formNo} className="rounded-2xl border border-white/80 bg-[#fffaf0] p-4 shadow-clay-soft">
+                <div className={`mb-3 h-1 rounded-full bg-gradient-to-r ${level.theme?.hero ?? "from-orange-600 to-amber-400"}`} />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Badge className={level.theme?.pill}>Form {form.formNo}</Badge>
+                    <h3 className="mt-2 text-sm font-bold leading-snug text-amber-950">{form.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-amber-900/60">{form.titleHi}</p>
                   </div>
+                  <Badge variant="outline" className="shrink-0">{form.indicatorCount} rows</Badge>
                 </div>
-                <p className="mt-1 text-xs text-amber-900/60">Choose a district, select Rural or Urban, then drill down to a local body.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {["District", view === "rural" ? "Rural" : "Urban", view === "rural" ? "Kshetra Panchayat" : "Body type", view === "rural" ? "Gram Panchayat" : "Local body"].map((filter) => <Badge key={filter} variant="secondary">{filter}</Badge>)}
-                  <Badge variant="secondary">Open factsheet</Badge>
-                </div>
-              </section>
-              <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Local government counts">
-                {[
-                  { label: "Districts", value: locationCounts.Districts },
-                  { label: "Kshetra Panchayats (blocks)", value: locationCounts["Kshetra Panchayats (blocks)"] },
-                  { label: "Gram Panchayats", value: locationCounts["Gram Panchayats"] },
-                  { label: "Nagar Nikay", value: locationCounts["Nagar Nikay (number)"] },
-                  { label: "Nagar Nigam", value: locationCounts["Nagar Nigam"] },
-                  { label: "Nagar Palika Parishad", value: locationCounts["Nagar Palika Parishad"] },
-                  { label: "Nagar Panchayat", value: locationCounts["Nagar Panchayat"] },
-                ].map(({ label, value }) => (
-                  <Card key={label} className="border-white/80 bg-gradient-to-br from-amber-300/25 via-orange-100/55 to-[#fffaf0]">
-                    <CardHeader className="p-4 pb-0"><CardDescription className="text-[10px] font-semibold uppercase tracking-[0.1em] text-amber-900/65">{label}</CardDescription></CardHeader>
-                    <CardContent className="p-4 pt-2"><p className="text-xl font-bold tracking-tight text-amber-950">{value ?? "—"}</p></CardContent>
-                  </Card>
-                ))}
-              </section>
-              <Card>
-                <CardHeader><CardTitle>District map</CardTitle><CardDescription>Select a district to open its factsheet.</CardDescription></CardHeader>
-                <CardContent><StateMap /></CardContent>
-              </Card>
+                <p className="mt-3 rounded-xl bg-amber-100/60 px-3 py-2 text-[11px] text-amber-900/70">
+                  Data unit: {form.unit}
+                </p>
+              </article>
+            ))}
+          </div>
+        ) : mode === "indicators" ? (
+          <section className="space-y-3">
+            <div>
+              <h3 className="text-lg font-bold text-amber-950">Choose a form to inspect every supplied input row</h3>
             </div>
-          ) : (
-          <>
-          {isDistrict && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{view === "rural" ? "Blocks (Kshetra Panchayats)" : "Nagar Nikay"}</CardTitle>
-                <CardDescription>
-                  {view === "rural"
-                    ? "District block links appear here before the factsheet sections."
-                    : "Local-body links are grouped by type before the factsheet sections."}
-                </CardDescription>
-              </CardHeader>
-              {view === "urban" && (
-                <CardContent className="flex flex-wrap gap-2">
-                  {BODY_TYPES.map((bodyType) => <Badge key={bodyType.slug} variant="secondary">{bodyType.name}</Badge>)}
-                </CardContent>
-              )}
-            </Card>
-          )}
-          {CATS.filter((category) => tables.some((table) => table.cat === category)).map((category) => (
-            <section key={category} className="space-y-3">
-              <h3 className={`border-b border-amber-200/80 pb-2 text-base font-bold ${theme.heading}`}>{category}</h3>
-              <div className="grid gap-3 lg:grid-cols-2">
-                {tables.filter((table) => table.cat === category).map((table) => (
-                  <article key={table.id} className="rounded-2xl border border-white/80 bg-[#fffaf0] p-4 shadow-clay-soft">
-                    <div className={`mb-3 h-1 rounded-full bg-gradient-to-r ${theme.hero}`} />
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h4 className="text-sm font-bold text-amber-950">{table.title}</h4>
-                        <p className="mt-1 text-[11px] text-amber-900/55">{table.unit}{table.src ? ` · ${table.src}` : ""}</p>
+            <div className="space-y-2">
+              {category.forms.map((form) => {
+                const isOpen = expanded === form.formNo;
+                return (
+                  <article key={form.formNo} className="overflow-hidden rounded-2xl border border-white/80 bg-[#fffaf0] shadow-clay-soft">
+                    <button
+                      type="button"
+                      onClick={() => setExpanded(isOpen ? null : form.formNo)}
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400/50"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold text-amber-950">Form {form.formNo}: {form.title}</span>
+                        <span className="mt-0.5 block text-xs text-amber-900/55">{form.titleHi}</span>
                       </div>
-                      <Badge variant="outline">{table.rows.length} indicators</Badge>
-                    </div>
-                    {table.cols.length > 0 && (
-                      <p className="mt-3 rounded-xl bg-amber-100/65 px-3 py-2 text-[11px] text-amber-900/70">
-                        Periods: {table.cols.join(" · ")}
-                      </p>
+                      <Badge variant="outline" className="shrink-0">{form.indicatorCount} indicators</Badge>
+                    </button>
+                    {isOpen && (
+                      <div className="border-t border-amber-200/60 p-3 sm:p-4">
+                        <ol className="grid gap-2 sm:grid-cols-2">
+                          {form.indicators.map((indicator, index) => (
+                            <li key={`${form.formNo}-${index}`} className="flex items-start gap-2 rounded-xl bg-white/65 px-3 py-2 text-xs leading-relaxed text-amber-950/80">
+                              <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${level.theme?.accent ?? "text-orange-700"}`} />
+                              <span>
+                                {indicator.label}
+                                {indicator.labelHi && indicator.labelHi !== indicator.label && (
+                                  <span className="mt-0.5 block text-[11px] text-amber-900/55">{indicator.labelHi}</span>
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
                     )}
-                    <ul className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                      {table.rows.map((row, index) => {
-                        const label = typeof row === "string" ? row : row[0];
-                        return (
-                          <li key={`${table.id}-${index}`} className="flex items-start gap-2 text-xs leading-relaxed text-amber-950/80">
-                            <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${theme.accent}`} />
-                            {label}
-                          </li>
-                        );
-                      })}
-                    </ul>
                   </article>
-                ))}
-              </div>
-            </section>
-          ))}
-          <section className="rounded-2xl border border-white/80 bg-[#fffaf0] p-4 shadow-clay-soft">
-            <h3 className={`text-sm font-bold ${theme.heading}`}>Data quality checks</h3>
-            <p className="mt-1 text-xs text-amber-900/60">Checks are defined for this factsheet and will run once department data is loaded.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {level.checks.map((check) => <Badge key={check} variant="secondary">{check.toUpperCase()}</Badge>)}
+                );
+              })}
             </div>
           </section>
-          </>
-          )}
-        </div>
+        ) : (
+          <section className="space-y-3">
+              {CATS.filter((categoryName) => tables.some((table) => table.cat === categoryName)).map((categoryName) => (
+                <section key={categoryName} className="space-y-2">
+                  <h4 className={`border-b border-amber-200/80 pb-1.5 text-sm font-bold ${level.theme?.heading ?? "text-orange-800"}`}>{categoryName}</h4>
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    {tables.filter((table) => table.cat === categoryName).map((table) => (
+                      <article key={table.id} className="rounded-2xl border border-white/80 bg-[#fffaf0] p-4 shadow-clay-soft">
+                        <div className="flex items-start justify-between gap-3">
+                          <h5 className="text-sm font-bold text-amber-950">{table.title}</h5>
+                          <Badge variant="outline" className="shrink-0">{table.rows.length}</Badge>
+                        </div>
+                        <p className="mt-1 text-[11px] text-amber-900/55">{table.unit}{table.cols.length ? ` · ${table.cols.join(" · ")}` : ""}</p>
+                        <ul className="mt-3 space-y-1.5">
+                          {table.rows.map((row, index) => (
+                            <li key={`${table.id}-${index}`} className="flex items-start gap-2 text-xs leading-relaxed text-amber-950/75">
+                              <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${level.theme?.accent ?? "text-orange-700"}`} />
+                              {typeof row === "string" ? row : row[0]}
+                            </li>
+                          ))}
+                        </ul>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              ))}
+          </section>
+        )}
       </div>
     </dialog>
   );
 }
 
-export function FactsheetFormatsBrowser({ locationCounts }: { locationCounts: Counts }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const selectedLevel = LEVELS.find((level) => level.slug === selected);
+export function FactsheetFormatsBrowser() {
+  const [selected, setSelected] = useState<{ id: string; mode: "collection" | "indicators" | "factsheet" } | null>(null);
+  const selectedCategory = categories.find((category) => category.id === selected?.id);
 
   return (
     <section className="space-y-6">
       <header className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">Indicator catalog</p>
-        <h1 className="text-3xl font-bold tracking-tight text-amber-950">Factsheet formats</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-amber-900/65">
-          Explore the current Home, District, and local-body factsheet layouts. Open a format to preview its navigation, indicator tables, periods, and data-quality checks.
-        </p>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">SFC Prapatra API</p>
+        <h1 className="text-3xl font-bold tracking-tight text-amber-950">Data collection forms and indicators</h1>
       </header>
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {LEVELS.map((level) => {
-          const tables = level.views ? [...level.views.rural.tables, ...level.views.urban.tables] : level.tables;
-          const tableCount = level.views ? level.views.rural.tables.length : tables.length;
-          const indicatorCount = level.views
-            ? Math.max(
-                level.views.rural.tables.reduce((sum, table) => sum + table.rows.length, 0),
-                level.views.urban.tables.reduce((sum, table) => sum + table.rows.length, 0),
-              )
-            : tables.reduce((sum, table) => sum + table.rows.length, 0);
-          const theme = level.theme;
 
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        {categories.map((category) => {
+          const level = levelForCategory(category.id);
           return (
-            <Card key={level.slug} className="group flex h-full flex-col transition-all duration-150 hover:-translate-y-1 hover:shadow-clay-card-hover">
+            <Card key={category.id} className="group flex h-full flex-col transition-all duration-150 hover:-translate-y-1 hover:shadow-clay-card-hover">
               <CardHeader className="flex-1">
-                <div className={`mb-3 flex h-12 w-12 items-center justify-center rounded-[18px] border border-white/80 bg-gradient-to-br ${theme?.hero ?? "from-orange-600 to-amber-400"} text-white shadow-clay-soft`}>
+                <div className={`mb-3 flex h-12 w-12 items-center justify-center rounded-[18px] border border-white/80 bg-gradient-to-br ${level.theme?.hero ?? "from-orange-600 to-amber-400"} text-white shadow-clay-soft`}>
                   <LevelIcon k={level.icon} className="h-6 w-6" />
                 </div>
-                <div className="flex items-center gap-2">
-                  <CardTitle>{level.label}</CardTitle>
-                  <Badge className={theme?.pill}>{level.views ? "Rural + Urban" : "Rural"}</Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle>{category.label}</CardTitle>
+                  <Badge className={level.theme?.pill}>{category.forms.length} forms</Badge>
                 </div>
-                <CardDescription>
-                  {level.slug === "state"
-                    ? "Home: Quick explorer, seven local-government count cards, then the district map."
-                    : level.slug === "district"
-                      ? "District list with a Rural/Urban switch in the header and no Quick explorer."
-                      : level.blurb || "Local-body factsheet with category tables and data-quality checks."}
-                </CardDescription>
-                {level.slug === "state" ? (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary">Quick explorer</Badge>
-                    <Badge variant="secondary">7 count cards</Badge>
-                    <Badge variant="secondary">District map</Badge>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <Badge variant="secondary">{tableCount} tables per view</Badge>
-                    <Badge variant="secondary">{indicatorCount} indicators</Badge>
-                  </div>
-                )}
               </CardHeader>
-              <div className="px-5 pb-5">
-                <Button variant="accent" className="w-full" onClick={() => setSelected(level.slug)}>
-                  <BookOpen className="h-4 w-4" />
-                  View format
-                  <ArrowUpRight className="ml-auto h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              <CardContent className="grid gap-2">
+                <Button variant="accent" className="w-full" onClick={() => setSelected({ id: category.id, mode: "collection" })}>
+                  <FileText className="h-4 w-4" />
+                  Data Collection Form
                 </Button>
-              </div>
+                <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "indicators" })}>
+                  <ListChecks className="h-4 w-4" />
+                  <span className="min-w-0">All Indicators</span>
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "factsheet" })}>
+                  <BookOpen className="h-4 w-4" />
+                  Factsheet Format
+                </Button>
+              </CardContent>
             </Card>
           );
         })}
       </div>
-      {selectedLevel && <FormatDialog key={selectedLevel.slug} level={selectedLevel} locationCounts={locationCounts} onClose={() => setSelected(null)} />}
+
+      {selected && selectedCategory && (
+        <CatalogDialog
+          key={`${selected.id}-${selected.mode}`}
+          category={selectedCategory}
+          mode={selected.mode}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </section>
   );
 }

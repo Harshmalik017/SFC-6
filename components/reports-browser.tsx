@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { ArrowUpRight, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { LevelIcon } from "@/components/level-icon";
 import { REPORTS } from "@/lib/reports-meta";
 
@@ -22,9 +22,6 @@ export function ReportsBrowser() {
         <div className="flex flex-col justify-center p-5 sm:p-7">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">Source documents</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-amber-950">Reports & forms</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-amber-900/65">
-            Browse the submitted local-body forms in one place. Open a report to filter pages, switch language, and export tables.
-          </p>
         </div>
         <div className="relative h-40 sm:h-full sm:min-h-[220px]">
           <Image
@@ -44,7 +41,6 @@ export function ReportsBrowser() {
                 <LevelIcon k={report.icon} className="h-6 w-6" />
               </div>
               <CardTitle>{report.label}</CardTitle>
-              <CardDescription>English and Hindi · Browse form pages and export tables</CardDescription>
             </CardHeader>
             <div className="px-5 pb-5">
               <Button variant="accent" className="w-full" onClick={() => setSelected(report.id)}>
