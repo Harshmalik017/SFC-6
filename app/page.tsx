@@ -18,7 +18,7 @@ export default function Home({ searchParams }: { searchParams: { view?: string }
         className="absolute inset-0 -z-10 h-full w-full object-cover opacity-30"
       />
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-white/45" />
-      <Factsheet level={getLevel("state")!} title="Uttar Pradesh" crumbs={[]} view={view} counts={counts} hideSource hideHeader>
+      <Factsheet level={getLevel("state")!} title="Uttar Pradesh" crumbs={[]} view={view} counts={counts} hideHeader>
         <DashboardExplorer view={view} />
       </Factsheet>
     </div>

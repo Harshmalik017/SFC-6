@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Check, FileText, ListChecks, X } from "lucide-react";
+import { BookOpen, Check, FileText, ListChecks, MapPinned, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LevelIcon } from "@/components/level-icon";
+import { PrapatraFormTable } from "@/components/prapatra-form-table";
 import catalog from "@/data/prapatra-catalog.json";
 import { CATS, LEVELS, type Level } from "@/lib/factsheet";
+import type { PrapatraForm } from "@/lib/prapatra-types";
 
 type CatalogIndicator = {
   heading: string;
@@ -16,11 +18,7 @@ type CatalogIndicator = {
   labelHi: string;
   unit: string;
 };
-type CatalogForm = {
-  formNo: number;
-  title: string;
-  titleHi: string;
-  unit: string;
+type CatalogForm = PrapatraForm & {
   indicatorCount: number;
   indicators: CatalogIndicator[];
 };
@@ -38,13 +36,27 @@ const levelForCategory = (id: string) =>
     id
   )) as Level;
 
+const coverageAreas = [
+  ["General information", "Form 1", "Form 1", "Form 1", "Forms 1–2"],
+  ["Taxes, charges and fees", "Form 2", "", "Form 2", "Forms 3, 17"],
+  ["Income", "Form 3", "Form 2", "Form 3", "Forms 4–5"],
+  ["Expenditure", "Form 4", "Form 3", "Form 4", "Forms 7–8"],
+  ["Government scheme funds", "Form 5", "Form 4", "Form 5", "Form 6"],
+  ["State / Central FC funds", "Forms 10–11", "Forms 5–6", "Forms 10–11", ""],
+  ["Buildings, roads, bridges", "Form 6", "", "Form 6", "Forms 9–10"],
+  ["Staff and salaries", "Form 7", "", "Form 7", "Form 11"],
+  ["Dues and liabilities", "Forms 8, 12", "", "Forms 8, 12", "Forms 12–13"],
+  ["Assets", "Form 9", "", "Form 9", "Forms 15–16"],
+  ["Water, waste, fairs", "", "", "", "Forms 14, 18, 19"],
+];
+
 function CatalogDialog({
   category,
   mode,
   onClose,
 }: {
   category: CatalogCategory;
-  mode: "collection" | "indicators" | "factsheet";
+  mode: "collection" | "indicators" | "factsheet" | "forms";
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -87,7 +99,9 @@ function CatalogDialog({
                 ? "Data collection forms"
                 : mode === "indicators"
                   ? "All indicators"
-                  : "Factsheet format"}
+                  : mode === "factsheet"
+                    ? "Factsheet format"
+                    : "View forms"}
             </p>
             <h2 id="catalog-dialog-title" className="truncate text-lg font-bold text-amber-950">{category.label}</h2>
             <p className="text-xs text-amber-900/60">
@@ -115,7 +129,7 @@ function CatalogDialog({
                   <Badge variant="outline" className="shrink-0">{form.indicatorCount} rows</Badge>
                 </div>
                 <p className="mt-3 rounded-xl bg-amber-100/60 px-3 py-2 text-[11px] text-amber-900/70">
-                  Data unit: {form.unit}
+                  Unit: {form.unit}
                 </p>
               </article>
             ))}
@@ -164,7 +178,7 @@ function CatalogDialog({
               })}
             </div>
           </section>
-        ) : (
+        ) : mode === "factsheet" ? (
           <section className="space-y-3">
               {CATS.filter((categoryName) => tables.some((table) => table.cat === categoryName)).map((categoryName) => (
                 <section key={categoryName} className="space-y-2">
@@ -191,6 +205,18 @@ function CatalogDialog({
                 </section>
               ))}
           </section>
+        ) : (
+          <div className="space-y-5">
+              {category.forms.map((form) => (
+                <PrapatraFormTable
+                  key={form.formNo}
+                  form={form}
+                  language="both"
+                  entityId={category.id}
+                  showDownloads={false}
+                />
+              ))}
+          </div>
         )}
       </div>
     </dialog>
@@ -198,17 +224,104 @@ function CatalogDialog({
 }
 
 export function FactsheetFormatsBrowser() {
-  const [selected, setSelected] = useState<{ id: string; mode: "collection" | "indicators" | "factsheet" } | null>(null);
+  const [selected, setSelected] = useState<{ id: string; mode: "collection" | "indicators" | "factsheet" | "forms" } | null>(null);
   const selectedCategory = categories.find((category) => category.id === selected?.id);
+  const totalForms = categories.reduce((total, category) => total + category.forms.length, 0);
+  const totalInputs = categories.reduce(
+    (total, category) => total + category.forms.reduce((formTotal, form) => formTotal + form.indicatorCount, 0),
+    0,
+  );
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-8">
       <header className="space-y-2">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">SFC Prapatra API</p>
-        <h1 className="text-3xl font-bold tracking-tight text-amber-950">Data collection forms and indicators</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-amber-950">Reports</h1>
       </header>
 
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-labelledby="report-overview-title">
+        <div className="mb-4">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">At a glance</p>
+          <h2 id="report-overview-title" className="mt-1 text-xl font-bold text-amber-950">Prapatra report coverage</h2>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            { value: categories.length, label: "Local-body types", icon: MapPinned, theme: "from-orange-600 to-amber-400" },
+            { value: totalForms, label: "Total forms", icon: FileText, theme: "from-rose-600 to-orange-500" },
+            { value: totalInputs, label: "Total data inputs", icon: ListChecks, theme: "from-amber-600 to-yellow-500" },
+          ].map((item) => (
+            <article key={item.label} className="flex items-center gap-4 rounded-[24px] border border-white/80 bg-[#fffaf0] p-5 shadow-clay-soft">
+              <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${item.theme} text-white shadow-clay-button`}>
+                <item.icon className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-3xl font-extrabold tracking-tight text-amber-950">{item.value}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-amber-900/60">{item.label}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="local-body-categories-title">
+        <div className="mb-4">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Organisation</p>
+          <h2 id="local-body-categories-title" className="mt-1 text-xl font-bold text-amber-950">Local-body categories</h2>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {categories.map((category) => {
+            const level = levelForCategory(category.id);
+            const inputs = category.forms.reduce((total, form) => total + form.indicatorCount, 0);
+            return (
+              <article key={category.id} className={`rounded-2xl border border-white/80 bg-gradient-to-br ${level.theme?.card ?? "from-amber-50 to-orange-50"} p-4 shadow-clay-soft`}>
+                <div className="flex items-center gap-3">
+                  <LevelIcon k={level.icon} className={`h-5 w-5 ${level.theme?.heading ?? "text-orange-700"}`} />
+                  <h3 className="font-bold text-amber-950">{category.label}</h3>
+                </div>
+                <p className="mt-2 text-sm text-amber-900/65">{category.forms.length} forms · {inputs} data inputs</p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="forms-cover-title">
+        <div className="mb-4">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Information collected</p>
+          <h2 id="forms-cover-title" className="mt-1 text-xl font-bold text-amber-950">What the forms cover</h2>
+        </div>
+        <div className="overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-clay-soft">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead>
+              <tr>
+                <th scope="col" className="w-[28%] border-r border-white/60 bg-blue-900 px-4 py-3 text-xs font-semibold text-white">Information theme</th>
+                <th scope="col" className="border-r border-white/60 bg-green-600 px-4 py-3 text-center text-xs font-semibold text-white">Gram</th>
+                <th scope="col" className="border-r border-white/60 bg-orange-500 px-4 py-3 text-center text-xs font-semibold text-white">Kshetra</th>
+                <th scope="col" className="border-r border-white/60 bg-sky-600 px-4 py-3 text-center text-xs font-semibold text-white">Zila</th>
+                <th scope="col" className="bg-purple-600 px-4 py-3 text-center text-xs font-semibold text-white">Nagar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {coverageAreas.map(([theme, gram, kshetra, zilla, nagar], index) => (
+                <tr key={theme} className={`border-b border-slate-300 last:border-0 ${index % 2 ? "bg-slate-100" : "bg-white"}`}>
+                  <th scope="row" className="border-r border-slate-300 px-4 py-2.5 font-semibold text-slate-900">{theme}</th>
+                  <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{gram}</td>
+                  <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{kshetra}</td>
+                  <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{zilla}</td>
+                  <td className="px-4 py-2.5 text-center text-slate-800">{nagar}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="browse-forms-title">
+        <div className="mb-4">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Browse by local-body type</p>
+          <h2 id="browse-forms-title" className="mt-1 text-xl font-bold text-amber-950">Open forms and reports</h2>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {categories.map((category) => {
           const level = levelForCategory(category.id);
           return (
@@ -235,11 +348,16 @@ export function FactsheetFormatsBrowser() {
                   <BookOpen className="h-4 w-4" />
                   Factsheet Format
                 </Button>
+                <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "forms" })}>
+                  <FileText className="h-4 w-4" />
+                  View Forms
+                </Button>
               </CardContent>
             </Card>
           );
         })}
-      </div>
+        </div>
+      </section>
 
       {selected && selectedCategory && (
         <CatalogDialog

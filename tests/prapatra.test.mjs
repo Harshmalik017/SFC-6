@@ -39,7 +39,7 @@ function loadTs(relativePath) {
 
 const { parsePrapatraResponse } = loadTs("lib/prapatra-types.ts");
 const { ENTITY_DOMAINS } = loadTs("lib/entity-domain.ts");
-const { displayValue, headerGroups } = loadTs("lib/prapatra-view.ts");
+const { displayValue, headerColumns, headerGroups } = loadTs("lib/prapatra-view.ts");
 const { reconcileEntity } = loadTs("lib/entity-crosswalk.ts");
 
 const response = {
@@ -108,6 +108,27 @@ test("formats catalog includes all 49 forms and every supplied input row", () =>
   assert.equal(forms.length, 49);
   assert.equal(forms.reduce((total, form) => total + form.indicatorCount, 0), 907);
   assert.ok(forms.every((form) => form.title && form.titleHi && form.indicators.length === form.indicatorCount));
+  assert.ok(forms.every((form) => Array.isArray(form.columns) && Array.isArray(form.items)));
+  assert.ok(forms.every((form) => {
+    const renderedKeys = new Set(headerColumns(form, "both").map((column) => column.key));
+    return form.items.every((item) => Object.keys(item.values ?? {}).every((key) => renderedKeys.has(key)));
+  }));
+  for (const category of catalog) {
+    const parsed = parsePrapatraResponse({
+      entityType: category.id,
+      data: [{
+        entity: {
+          entityId: `sample-${category.id}`,
+          district: "Sample",
+          name: category.label,
+        },
+        forms: category.forms,
+      }],
+      page: { pageSize: 1, returned: 1, nextCursor: null },
+      generatedAt: "2026-11-03T11:34:00+05:30",
+    });
+    assert.equal(parsed.data[0].forms.length, category.forms.length);
+  }
 });
 
 test("response parser infers omitted entity type and preserves null values", () => {

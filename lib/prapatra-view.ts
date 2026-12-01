@@ -86,13 +86,26 @@ export type HeaderColumn = {
 };
 
 export function headerColumns(form: PrapatraForm, language: PrapatraLanguage) {
-  return form.columns.map<HeaderColumn>((column) => ({
+  const declared = form.columns.map<HeaderColumn>((column) => ({
     column,
     key: column.key,
     label: localized(column.labelHi || column.key, column.label, language),
     group: column.group,
     grouped: Boolean(column.group),
   }));
+  const keys = new Set(declared.map((column) => column.key));
+  const undeclared = form.items.flatMap((item) => Object.keys(item.values ?? {}))
+    .filter((key) => {
+      if (keys.has(key)) return false;
+      keys.add(key);
+      return true;
+    })
+    .map<HeaderColumn>((key) => ({
+      key,
+      label: key,
+      grouped: false,
+    }));
+  return [...declared, ...undeclared];
 }
 
 export function headerGroups(columns: HeaderColumn[]) {

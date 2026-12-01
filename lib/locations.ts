@@ -82,7 +82,7 @@ export function stateCounts(): Counts {
   return {
     "Districts (number)": s(DATA.length),
     Districts: s(DATA.length),
-    "Jila Panchayats": s(DATA.length),
+    "Zila Panchayats": s(DATA.length),
     "Kshetra Panchayats (blocks)": s(blocks.length),
     "Gram Panchayats (number)": s(gpCount(blocks)),
     "Gram Panchayats": s(gpCount(blocks)),

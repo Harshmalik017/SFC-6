@@ -1,5 +1,5 @@
-import { FactsheetFormatsBrowser } from "@/components/factsheet-formats-browser";
+import { redirect } from "next/navigation";
 
-export default function FactsheetFormatsPage() {
-  return <FactsheetFormatsBrowser />;
+export default function LegacyFactsheetFormatsPage() {
+  redirect("/reports");
 }

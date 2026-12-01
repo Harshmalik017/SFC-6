@@ -3,7 +3,7 @@ import { useState } from "react";
 import { BadgeIndianRupee, Construction, Filter, Landmark, Layers, Scale, ShieldCheck, UserCog, Users, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Theme } from "@/lib/factsheet";
-const CI: Record<string, typeof Users> = { "Demography & Profile": Users, "Revenue & Receipts": BadgeIndianRupee, "Expenditure & Utilisation": Wallet, "Grants (SFC / CFC)": Landmark, "Government Schemes": Layers, "Infrastructure & Services": Construction, "Human Resources": UserCog, "Liabilities & Assets": Scale, "Audit & Governance": ShieldCheck, "Data quality": ShieldCheck };
+const CI: Record<string, typeof Users> = { "Demography & Profile": Users, "Revenue & Receipts": BadgeIndianRupee, "Expenditure & Utilisation": Wallet, "Grants (SFC / CFC)": Landmark, "Government Schemes": Layers, "Infrastructure & Services": Construction, "Human Resources": UserCog, "Liabilities & Assets": Scale, "Audit & Governance": ShieldCheck };
 export function CatFilter({ sections, theme }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme }) {
   const [sel, setSel] = useState("All");
   const chip = (on: boolean) => cn("flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition", on ? `border-orange-500/15 bg-gradient-to-br ${theme.hero} text-white shadow-clay-button` : "border-white/80 bg-[#fffaf0] text-amber-900/75 shadow-clay-soft hover:text-orange-800");

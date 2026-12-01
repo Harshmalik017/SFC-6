@@ -1,4 +1,9 @@
+ "use client";
+
+import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Downloads } from "@/components/fact-table";
 import {
@@ -17,11 +22,14 @@ export function PrapatraFormTable({
   form,
   language = "both",
   entityId,
+  showDownloads = true,
 }: {
   form: PrapatraForm;
   language?: PrapatraLanguage;
   entityId: string;
+  showDownloads?: boolean;
 }) {
+  const [showDemo, setShowDemo] = useState(false);
   const columns = headerColumns(form, language);
   const groups = headerGroups(columns);
   const hasGroupedColumns = columns.some((column) => column.grouped);
@@ -34,7 +42,7 @@ export function PrapatraFormTable({
     [item.head, item.subHead, localized(item.labelHi, item.label, language)]
       .filter(Boolean)
       .join(" · "),
-    ...columns.map((column) => exportValue(item, column.key)),
+    ...columns.map((column) => showDemo ? exportValue(item, column.key) : ""),
     UNIT_LABELS[item.unit ?? form.unit],
   ]);
   return (
@@ -47,12 +55,26 @@ export function PrapatraFormTable({
           </div>
           <CardTitle>{localized(form.titleHi, form.title, language)}</CardTitle>
         </div>
-        <Downloads
-          base={`${entityId}-form-${form.formNo}-${language}`}
-          head={head}
-          body={body}
-          json={{ entityId, form }}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-pressed={showDemo}
+            onClick={() => setShowDemo((current) => !current)}
+          >
+            {showDemo ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {showDemo ? "Hide demo data" : "Show demo data"}
+          </Button>
+          {showDownloads && showDemo && (
+            <Downloads
+              base={`${entityId}-form-${form.formNo}-${language}`}
+              head={head}
+              body={body}
+              json={{ entityId, form }}
+            />
+          )}
+        </div>
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto rounded-2xl border border-amber-200/80 bg-[#fffdf8]">
@@ -140,12 +162,12 @@ export function PrapatraFormTable({
                         key={column.key}
                         className={cn(
                           "border-r border-amber-100/80 px-2 py-2 text-right",
-                          value.state === "value"
+                          showDemo && value.state === "value"
                             ? "font-medium text-orange-900"
                             : "text-amber-900/45",
                         )}
                       >
-                        {value.display}
+                        {showDemo ? value.display : "—"}
                       </td>
                     );
                   })}
@@ -157,8 +179,8 @@ export function PrapatraFormTable({
             </tbody>
           </table>
         </div>
-        {form.note && <p className="mt-3 text-xs text-amber-900/65">{form.note}</p>}
-        {(form.total || form.check) && (
+        {showDemo && form.note && <p className="mt-3 text-xs text-amber-900/65">{form.note}</p>}
+        {showDemo && (form.total || form.check) && (
           <div className="mt-3 grid gap-2 lg:grid-cols-2">
             {form.total && (
               <div className="rounded-xl bg-amber-100/70 px-3 py-2">

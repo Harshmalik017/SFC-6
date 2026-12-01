@@ -26,7 +26,7 @@ function extractObject(text, start) {
 const specs = [
   { index: 27, id: "gram-panchayat", label: "Gram Panchayat", count: 12 },
   { index: 31, id: "kshetra-panchayat", label: "Kshetra Panchayat", count: 6 },
-  { index: 37, id: "jila-panchayat", label: "Jila Panchayat", count: 12 },
+  { index: 37, id: "jila-panchayat", label: "Zila Panchayat", count: 12 },
   { index: 42, id: "nagar-nikay", label: "Nagar Nikay", count: 19 },
 ];
 
@@ -44,6 +44,11 @@ const catalog = specs.map((spec) => {
       title: form.title,
       titleHi: form.titleHi,
       unit: form.unit,
+      columns: form.columns,
+      items: form.items,
+      note: form.note ?? null,
+      ...(form.total ? { total: form.total } : {}),
+      ...(form.check ? { check: form.check } : {}),
       indicatorCount: form.items.length,
       indicators: form.items.map((item) => ({
         heading: item.head,

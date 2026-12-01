@@ -54,9 +54,9 @@ export const ENTITY_DOMAINS: Record<EntityId, EntityDomain> = {
   },
   "jila-panchayat": {
     id: "jila-panchayat",
-    label: "Jila Panchayat",
-    reportLabel: "Jila Panchayat form",
-    short: "JP",
+    label: "Zila Panchayat",
+    reportLabel: "Zila Panchayat form",
+    short: "ZP",
     formCount: 12,
     endpointPath: "/v1/prapatra-data/jila-panchayat",
     icon: "landmark",
