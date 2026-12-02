@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { RealtimeApiNotice } from "@/components/realtime-api-notice";
 import { usePathname } from "next/navigation";
 import type { ApiLocationIndex, LocalLocationDirectory } from "@/lib/api-locations";
 
@@ -54,15 +54,9 @@ export function useApiLocations() {
 export function ApiLocationNotice() {
   const { index, error, loading, retry } = useApiLocations();
   if (loading) return <p role="status" className="mb-4 text-sm text-amber-900">Loading department locations...</p>;
-  if (error) return <div role="alert" className="mb-4 space-y-2 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-    <p>{error}</p><p>API locations are unavailable. Clearly labeled local locations remain available for navigation and unloaded formats only; local IDs and figures are not substituted for department data.</p>
-    <Button variant="outline" onClick={retry}>Retry department locations</Button>
-  </div>;
+  if (error) return <RealtimeApiNotice className="mb-4" onRetry={retry} />;
   return <div>
-    {!!index?.unavailableTypes?.length && <div role="alert" className="mb-3 space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-      <p>Some department location endpoints could not be loaded. Available API locations remain usable; missing counts show &quot;-&quot;.</p>
-      <Button variant="outline" onClick={retry}>Retry missing department locations</Button>
-    </div>}
+    {!!index?.unavailableTypes?.length && <RealtimeApiNotice className="mb-3" onRetry={retry} />}
     <details className="mb-4 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-950">
     <summary className="cursor-pointer font-semibold">API locations and local gap filling</summary>
     <p className="mt-2">Locations marked &quot;local only&quot; have no unique API identity. They open unloaded formats, not verified API submissions.</p>

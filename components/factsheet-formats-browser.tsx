@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Check, FileText, ListChecks, MapPinned, X } from "lucide-react";
+import { BarChart3, BookOpen, Check, FileStack, FileText, ListChecks, MapPinned, Table2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,7 @@ import { PrapatraFormTable } from "@/components/prapatra-form-table";
 import { FactsheetFormatDialog } from "@/components/factsheet-format-dialog";
 import catalog from "@/data/prapatra-catalog.json";
 import { LEVELS, type Level } from "@/lib/factsheet";
-import { FACTSHEET_FORMATS, resolveFactsheetFormat } from "@/lib/factsheet-formats";
+import { FACTSHEET_FORMATS } from "@/lib/factsheet-formats";
 import type { PrapatraForm } from "@/lib/prapatra-types";
 
 type CatalogIndicator = {
@@ -113,7 +113,7 @@ function CatalogDialog({
             </p>
           </div>
         </div>
-        <Button variant="outline" size="icon" aria-label="Close" onClick={onClose} autoFocus>
+        <Button variant="outline" size="icon" className="border-red-600 bg-red-600 text-white hover:bg-red-700" aria-label="Close" onClick={onClose} autoFocus>
           <X className="h-4 w-4" />
         </Button>
       </header>
@@ -210,20 +210,70 @@ export function FactsheetFormatsBrowser() {
     (total, category) => total + category.forms.reduce((formTotal, form) => formTotal + form.indicatorCount, 0),
     0,
   );
+  const stateLevel = LEVELS.find((level) => level.slug === "state") as Level;
+  const districtCategory = categories.find((category) => category.id === "jila-panchayat") as CatalogCategory;
+  const districtLevel = levelForCategory(districtCategory.id);
+  const localBodyCards = [
+    { id: "kshetra-panchayat", title: "Block - Kshetra Panchayat" },
+    { id: "gram-panchayat", title: "Village - Gram Panchayat" },
+    { id: "nagar-nikay", title: "Individual Nagar Nikay" },
+  ];
+  const formsCoverageSection = (
+    <section aria-labelledby="forms-cover-title">
+      <div className="mb-4">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Information collected</p>
+        <h2 id="forms-cover-title" className="mt-1 flex items-center gap-2 text-xl font-bold text-amber-950">
+          <Table2 className="h-5 w-5 text-orange-600" />
+          What the forms cover
+        </h2>
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-clay-soft">
+        <table className="w-full min-w-[760px] text-left text-sm">
+          <thead>
+            <tr>
+              <th scope="col" className="w-[28%] border-r border-white/60 bg-blue-900 px-4 py-3 text-xs font-semibold text-white">Information theme</th>
+              <th scope="col" className="border-r border-white/60 bg-green-600 px-4 py-3 text-center text-xs font-semibold text-white">Gram</th>
+              <th scope="col" className="border-r border-white/60 bg-orange-500 px-4 py-3 text-center text-xs font-semibold text-white">Kshetra</th>
+              <th scope="col" className="border-r border-white/60 bg-sky-600 px-4 py-3 text-center text-xs font-semibold text-white">Zila</th>
+              <th scope="col" className="bg-purple-600 px-4 py-3 text-center text-xs font-semibold text-white">Nagar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {coverageAreas.map(([theme, gram, kshetra, zilla, nagar], index) => (
+              <tr key={theme} className={`border-b border-slate-300 last:border-0 ${index % 2 ? "bg-slate-100" : "bg-white"}`}>
+                <th scope="row" className="border-r border-slate-300 px-4 py-2.5 font-semibold text-slate-900">{theme}</th>
+                <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{gram}</td>
+                <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{kshetra}</td>
+                <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{zilla}</td>
+                <td className="px-4 py-2.5 text-center text-slate-800">{nagar}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 
   return (
-    <section className="space-y-8">
+    <section className="flex flex-col gap-8">
       <header className="space-y-2">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">SFC Prapatra API</p>
-        <h1 className="text-3xl font-bold tracking-tight text-amber-950">Reports</h1>
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight text-amber-950">
+          <FileStack className="h-7 w-7 text-orange-600" />
+          Reports
+        </h1>
       </header>
 
-      <section aria-labelledby="report-overview-title">
+      <section aria-labelledby="at-a-glance-title">
         <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">At a glance</p>
-          <h2 id="report-overview-title" className="mt-1 text-xl font-bold text-amber-950">Prapatra report coverage</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Prapatra report coverage</p>
+          <h2 id="at-a-glance-title" className="mt-1 flex items-center gap-2 text-xl font-bold text-amber-950">
+            <BarChart3 className="h-5 w-5 text-orange-600" />
+            At a glance
+          </h2>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-3">
           {[
             { value: categories.length, label: "Local-body types", icon: MapPinned, theme: "from-orange-600 to-amber-400" },
             { value: totalForms, label: "Total forms", icon: FileText, theme: "from-rose-600 to-orange-500" },
@@ -239,125 +289,130 @@ export function FactsheetFormatsBrowser() {
               </div>
             </article>
           ))}
-        </div>
-      </section>
-
-      <section aria-labelledby="local-body-categories-title">
-        <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Organisation</p>
-          <h2 id="local-body-categories-title" className="mt-1 text-xl font-bold text-amber-950">Local-body categories</h2>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {categories.map((category) => {
-            const level = levelForCategory(category.id);
-            const inputs = category.forms.reduce((total, form) => total + form.indicatorCount, 0);
-            return (
-              <article key={category.id} className={`rounded-2xl border border-white/80 bg-gradient-to-br ${level.theme?.card ?? "from-amber-50 to-orange-50"} p-4 shadow-clay-soft`}>
-                <div className="flex items-center gap-3">
-                  <LevelIcon k={level.icon} className={`h-5 w-5 ${level.theme?.heading ?? "text-orange-700"}`} />
-                  <h3 className="font-bold text-amber-950">{category.label}</h3>
-                </div>
-                <p className="mt-2 text-sm text-amber-900/65">{category.forms.length} forms · {inputs} data inputs</p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section aria-labelledby="forms-cover-title">
-        <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Information collected</p>
-          <h2 id="forms-cover-title" className="mt-1 text-xl font-bold text-amber-950">What the forms cover</h2>
-        </div>
-        <div className="overflow-x-auto rounded-2xl border border-slate-300 bg-white shadow-clay-soft">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead>
-              <tr>
-                <th scope="col" className="w-[28%] border-r border-white/60 bg-blue-900 px-4 py-3 text-xs font-semibold text-white">Information theme</th>
-                <th scope="col" className="border-r border-white/60 bg-green-600 px-4 py-3 text-center text-xs font-semibold text-white">Gram</th>
-                <th scope="col" className="border-r border-white/60 bg-orange-500 px-4 py-3 text-center text-xs font-semibold text-white">Kshetra</th>
-                <th scope="col" className="border-r border-white/60 bg-sky-600 px-4 py-3 text-center text-xs font-semibold text-white">Zila</th>
-                <th scope="col" className="bg-purple-600 px-4 py-3 text-center text-xs font-semibold text-white">Nagar</th>
-              </tr>
-            </thead>
-            <tbody>
-              {coverageAreas.map(([theme, gram, kshetra, zilla, nagar], index) => (
-                <tr key={theme} className={`border-b border-slate-300 last:border-0 ${index % 2 ? "bg-slate-100" : "bg-white"}`}>
-                  <th scope="row" className="border-r border-slate-300 px-4 py-2.5 font-semibold text-slate-900">{theme}</th>
-                  <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{gram}</td>
-                  <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{kshetra}</td>
-                  <td className="border-r border-slate-300 px-4 py-2.5 text-center text-slate-800">{zilla}</td>
-                  <td className="px-4 py-2.5 text-center text-slate-800">{nagar}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          </div>
+          <div>
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-amber-950">
+              <MapPinned className="h-4 w-4 text-orange-600" />
+              Local-body categories
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {categories.map((category) => {
+                const level = levelForCategory(category.id);
+                const inputs = category.forms.reduce((total, form) => total + form.indicatorCount, 0);
+                return (
+                  <article key={category.id} className={`flex items-center justify-between gap-3 rounded-2xl border border-white/80 bg-gradient-to-br ${level.theme?.card ?? "from-amber-50 to-orange-50"} p-4 shadow-clay-soft`}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <LevelIcon k={level.icon} className={`h-5 w-5 ${level.theme?.heading ?? "text-orange-700"}`} />
+                      <h3 className="font-bold text-amber-950">{category.label}</h3>
+                    </div>
+                    <p className="shrink-0 text-right text-xs text-amber-900/65">{category.forms.length} forms · {inputs} inputs</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </section>
 
       <section aria-labelledby="browse-forms-title">
-        <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Browse by local-body type</p>
-          <h2 id="browse-forms-title" className="mt-1 text-xl font-bold text-amber-950">Forms, indicators and factsheet formats</h2>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {categories.map((category) => {
-          const level = levelForCategory(category.id);
-          return (
-            <Card key={category.id} className="group flex h-full flex-col transition-all duration-150 hover:-translate-y-1 hover:shadow-clay-card-hover">
-              <CardHeader className="flex-1">
-                <div className={`mb-3 flex h-12 w-12 items-center justify-center rounded-[18px] border border-white/80 bg-gradient-to-br ${level.theme?.hero ?? "from-orange-600 to-amber-400"} text-white shadow-clay-soft`}>
-                  <LevelIcon k={level.icon} className="h-6 w-6" />
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle>{category.label}</CardTitle>
-                  <Badge className={level.theme?.pill}>{category.forms.length} forms</Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="grid gap-2">
-                <Button variant="accent" className="w-full" onClick={() => setSelected({ id: category.id, mode: "collection" })}>
-                  <FileText className="h-4 w-4" />
-                  Data Collection Form
-                </Button>
-                <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "indicators" })}>
-                  <ListChecks className="h-4 w-4" />
-                  <span className="min-w-0">All Indicators</span>
-                </Button>
-                <Button variant="outline" className="w-full" onClick={() => setSelectedFormatId(categoryFormat[category.id])}>
-                  <BookOpen className="h-4 w-4" />
-                  Factsheet Format
-                </Button>
-                <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "forms" })}>
-                  <FileText className="h-4 w-4" />
-                  View Forms
-                </Button>
-              </CardContent>
-            </Card>
-          );
-        })}
-        </div>
+        <Card>
+          <CardHeader>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Browse by local-body type</p>
+            <CardTitle id="browse-forms-title" className="flex items-center gap-2 text-xl text-amber-950">
+              <BookOpen className="h-5 w-5 text-orange-600" />
+              Forms, indicators and factsheet formats
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-5">
+              <Card className="group flex h-full flex-col transition-all duration-150 hover:-translate-y-1 hover:shadow-clay-card-hover">
+                <CardHeader className={`flex-1 rounded-t-[inherit] bg-gradient-to-br ${stateLevel.theme?.card}`}>
+                  <div className="flex items-center gap-3">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/80 bg-gradient-to-br ${stateLevel.theme?.hero ?? "from-orange-600 to-amber-400"} text-white shadow-clay-soft`}>
+                      <LevelIcon k={stateLevel.icon} className="h-5 w-5" />
+                    </div>
+                    <CardTitle>State</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="grid gap-2">
+                  <Button variant="outline" className="w-full" onClick={() => setSelectedFormatId("state-urban")}>
+                    <BookOpen className="h-4 w-4" />
+                    Urban Factsheet Format
+                  </Button>
+                  <Button variant="outline" className="w-full" onClick={() => setSelectedFormatId("state-rural")}>
+                    <BookOpen className="h-4 w-4" />
+                    Rural Factsheet Format
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card className="group flex h-full flex-col transition-all duration-150 hover:-translate-y-1 hover:shadow-clay-card-hover">
+                <CardHeader className={`flex-1 rounded-t-[inherit] bg-gradient-to-br ${districtLevel.theme?.card}`}>
+                  <div className="flex items-center gap-3">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/80 bg-gradient-to-br ${districtLevel.theme?.hero ?? "from-orange-600 to-amber-400"} text-white shadow-clay-soft`}>
+                      <LevelIcon k={districtLevel.icon} className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <CardTitle>District</CardTitle>
+                      <Badge className={`${districtLevel.theme?.pill} mt-2 w-fit`}>Zila Panchayat · {districtCategory.forms.length} forms</Badge>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="grid gap-2">
+                  <Button variant="outline" className="w-full" onClick={() => setSelectedFormatId("district-urban")}>
+                    <BookOpen className="h-4 w-4" />
+                    Urban Factsheet Format
+                  </Button>
+                  <Button variant="outline" className="w-full" onClick={() => setSelectedFormatId("district-rural")}>
+                    <BookOpen className="h-4 w-4" />
+                    Rural Factsheet Format
+                  </Button>
+                  <Button variant="outline" className="w-full" onClick={() => setSelected({ id: districtCategory.id, mode: "forms" })}>
+                    <FileText className="h-4 w-4" />
+                    View Forms
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {localBodyCards.map(({ id, title }) => {
+                const category = categories.find((item) => item.id === id) as CatalogCategory;
+                const level = levelForCategory(category.id);
+                return (
+                  <Card key={category.id} className="group flex h-full flex-col transition-all duration-150 hover:-translate-y-1 hover:shadow-clay-card-hover">
+                    <CardHeader className={`flex-1 rounded-t-[inherit] bg-gradient-to-br ${level.theme?.card}`}>
+                      <div className="flex items-center gap-3">
+                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/80 bg-gradient-to-br ${level.theme?.hero ?? "from-orange-600 to-amber-400"} text-white shadow-clay-soft`}>
+                          <LevelIcon k={level.icon} className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <CardTitle>{title}</CardTitle>
+                          <Badge className={`${level.theme?.pill} mt-2 w-fit`}>{category.forms.length} forms</Badge>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="grid gap-2">
+                      <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "indicators" })}>
+                        <ListChecks className="h-4 w-4" />
+                        <span className="min-w-0">All Indicators</span>
+                      </Button>
+                      <Button variant="outline" className="w-full" onClick={() => setSelectedFormatId(categoryFormat[category.id])}>
+                        <BookOpen className="h-4 w-4" />
+                        Factsheet Format
+                      </Button>
+                      <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "forms" })}>
+                        <FileText className="h-4 w-4" />
+                        View Forms
+                      </Button>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
       </section>
 
-      <section aria-labelledby="factsheet-formats-title">
-        <div className="mb-4">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-700">Preview and download</p>
-          <h2 id="factsheet-formats-title" className="mt-1 text-xl font-bold text-amber-950">All 7 factsheet formats</h2>
-          <p className="mt-2 text-sm text-amber-900/75">View the current location-based formats and generate blank PDFs, including five-year comparisons and percentage indicators where applicable.</p>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {FACTSHEET_FORMATS.map((format) => {
-            const { level } = resolveFactsheetFormat(format);
-            return <Card key={format.id} className="flex h-full flex-col">
-              <CardHeader className={`flex-1 rounded-t-[inherit] bg-gradient-to-br ${level.theme?.card}`}>
-                <div className="flex items-center gap-3"><LevelIcon k={level.icon} className={`h-6 w-6 shrink-0 ${level.theme?.heading}`} /><CardTitle>{format.title}</CardTitle></div>
-                <Badge className={`${level.theme?.pill} w-fit`}>{format.view === "urban" ? "Urban" : "Rural"}</Badge>
-                <p className="text-sm leading-relaxed text-amber-900/80">{format.description}</p>
-              </CardHeader>
-              <CardContent className="pt-4"><Button variant="accent" className="w-full" onClick={() => setSelectedFormatId(format.id)}><BookOpen className="h-4 w-4" />View Factsheet Format</Button></CardContent>
-            </Card>;
-          })}
-        </div>
-      </section>
+      {formsCoverageSection}
 
       {selectedFormat && <FactsheetFormatDialog key={selectedFormat.id} format={selectedFormat} onClose={() => setSelectedFormatId(null)} />}
       {selected && selectedCategory && (

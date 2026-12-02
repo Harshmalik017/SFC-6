@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, X } from "lucide-react";
+import { BookOpen, Info, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function InformationNoteDialog({ blocks }: { blocks: string[] }) {
@@ -19,7 +19,10 @@ export function InformationNoteDialog({ blocks }: { blocks: string[] }) {
     <>
       <section className="clay-panel flex flex-col items-start justify-between gap-4 rounded-[26px] p-5 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-lg font-semibold text-amber-950">Information note</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-amber-950">
+            <Info className="h-5 w-5 text-orange-600" />
+            Information note
+          </h2>
           <p className="mt-1 text-sm text-amber-900/65">
             How local-body data informs the Sixth State Finance Commission.
           </p>
@@ -44,10 +47,13 @@ export function InformationNoteDialog({ blocks }: { blocks: string[] }) {
       >
         <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-amber-200/80 bg-gradient-to-r from-orange-100 via-amber-50 to-yellow-100 px-5 py-4">
           <div className="min-w-0">
-            <h2 id="information-note-title" className="text-lg font-bold text-amber-950">Information note</h2>
+            <h2 id="information-note-title" className="flex items-center gap-2 text-lg font-bold text-amber-950">
+              <Info className="h-5 w-5 text-orange-600" />
+              Information note
+            </h2>
             <p className="text-xs text-amber-900/60">Local-body data and its relevance for the Sixth State Finance Commission</p>
           </div>
-          <Button variant="outline" size="icon" aria-label="Close information note" onClick={() => setOpen(false)} autoFocus>
+          <Button variant="outline" size="icon" className="border-red-600 bg-red-600 text-white hover:bg-red-700" aria-label="Close information note" onClick={() => setOpen(false)} autoFocus>
             <X className="h-4 w-4" />
           </Button>
         </header>

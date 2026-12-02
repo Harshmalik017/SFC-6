@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { AlertCircle, Database, Filter, Loader2, RotateCcw } from "lucide-react";
+import { Database, Filter, Loader2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PrapatraFormTable } from "@/components/prapatra-form-table";
+import { RealtimeApiNotice } from "@/components/realtime-api-notice";
 import { ENTITY_DOMAINS, ENTITY_IDS } from "@/lib/entity-domain";
 import { analysePrapatraEntity, analysePrapatraPage } from "@/lib/prapatra-quality";
 import {
@@ -216,17 +217,7 @@ export function PrapatraDataBrowser() {
         </CardContent>
       </Card>
 
-      {error && (
-        <Card className="border-red-200 bg-red-50/80">
-          <CardContent className="flex items-start gap-3 p-4 text-sm text-red-900">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-            <div>
-              <p className="font-semibold">Department API error {error.status}</p>
-              <p>{error.message}</p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {error && <RealtimeApiNotice onRetry={() => void load(filters)} />}
 
       {response && response.data.length === 0 && (
         <Card><CardContent className="p-5 text-sm text-amber-900/70">No entities matched the selected filters.</CardContent></Card>

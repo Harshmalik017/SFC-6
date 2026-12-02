@@ -56,7 +56,7 @@ function config() {
     throw new PrapatraApiError(
       503,
       "API_NOT_CONFIGURED",
-      "The department API token is not configured.",
+      "Realtime Data API Missing",
     );
   }
   const baseUrl = process.env.SFC_API_BASE_URL ?? DEFAULT_BASE_URL;

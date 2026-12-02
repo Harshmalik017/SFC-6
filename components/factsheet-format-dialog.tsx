@@ -35,10 +35,9 @@ export function FactsheetFormatDialog({ format, onClose }: { format: FactsheetFo
         <div className={`shrink-0 rounded-2xl bg-gradient-to-br ${theme.hero} p-2.5 text-white`}><LevelIcon k={level.icon} className="h-6 w-6" /></div>
         <div className="min-w-0"><p className={`text-xs font-bold ${theme.heading}`}>Factsheet format</p><h2 id="factsheet-format-title" className="break-words text-lg font-bold">{format.title}</h2><Badge className={theme.pill}>{format.view === "urban" ? "Urban" : "Rural"}</Badge></div>
       </div>
-      <Button variant="outline" size="icon" aria-label="Close factsheet format" onClick={onClose} autoFocus><X className="h-4 w-4" /></Button>
+      <Button variant="outline" size="icon" className="border-red-600 bg-red-600 text-white hover:bg-red-700" aria-label="Close factsheet format" onClick={onClose} autoFocus><X className="h-4 w-4" /></Button>
     </header>
     <div className="max-h-[calc(92dvh-120px)] space-y-4 overflow-y-auto p-4 sm:p-5">
-      <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-950">{format.description} This blank format uses the same indicators, reporting periods and calculation definitions as the location factsheet. Values are &quot;-&quot;; no sample submissions are included.</p>
       <CatFilter sections={sections} theme={theme} actions={<FactsheetPdfButton title={`${format.documentTitle} (Format)`} levelLabel={level.label} levelSlug={level.slug} view={format.view} tables={tables} counts={{}} label="Generate PDF" />} />
     </div>
   </dialog>;

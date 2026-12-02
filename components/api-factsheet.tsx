@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AlertCircle, LoaderCircle, RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoaderCircle } from "lucide-react";
 import { CatFilter } from "@/components/cat-filter";
 import { FactTable } from "@/components/fact-table";
 import { FactsheetPdfButton } from "@/components/factsheet-pdf-button";
+import { RealtimeApiNotice } from "@/components/realtime-api-notice";
 import { CATS, resolve, type Level, type View } from "@/lib/factsheet";
 import type { FactsheetData } from "@/lib/factsheet-data";
 
@@ -43,11 +43,7 @@ export function ApiFactsheet({ path, view, level, title, children }: { path: str
   }));
   return <div className="space-y-5">
     {loading && <p role="status" className="flex items-center gap-2 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950"><LoaderCircle className="h-4 w-4 animate-spin" />Loading department indicators…</p>}
-    {error && <div role="alert" className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-      <p className="flex items-start gap-2"><AlertCircle className="h-5 w-5 shrink-0" />{error}</p>
-      <p>No demo data or unverified totals are substituted.</p>
-      <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}><RotateCcw className="h-4 w-4" />Retry department API</Button>
-    </div>}
+    {error && <RealtimeApiNotice onRetry={() => setAttempt((value) => value + 1)} />}
     {children}
     {data?.source && <p className="max-w-3xl break-words text-xs leading-relaxed text-amber-900">{data.source}</p>}
     {data && data.warnings.length > 0 && <details className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-950">
