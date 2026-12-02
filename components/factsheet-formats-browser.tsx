@@ -187,7 +187,7 @@ function CatalogDialog({
                     {tables.filter((table) => table.cat === categoryName).map((table) => (
                       <article key={table.id} className="rounded-2xl border border-white/80 bg-[#fffaf0] p-4 shadow-clay-soft">
                         <div className="flex items-start justify-between gap-3">
-                          <h5 className="text-sm font-bold text-amber-950">{table.title}</h5>
+                          <div className="flex min-w-0 flex-wrap items-center gap-2"><h5 className="break-words text-sm font-bold text-amber-950">{table.title}</h5>{table.sourceLabel && <Badge className={`${level.theme?.pill} whitespace-normal`}>{table.sourceLabel}</Badge>}<Badge variant="warn">No reported values</Badge></div>
                           <Badge variant="outline" className="shrink-0">{table.rows.length}</Badge>
                         </div>
                         <p className="mt-1 break-words text-xs leading-relaxed text-amber-900">{table.unit}{table.cols.length ? ` · ${table.cols.join(" · ")}` : ""}</p>

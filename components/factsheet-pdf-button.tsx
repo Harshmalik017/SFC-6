@@ -15,7 +15,7 @@ export function FactsheetPdfButton(props: FactsheetPdfOptions) {
     try {
       const { createFactsheetPdf } = await import("@/lib/factsheet-pdf");
       const fontData = await Promise.all(["Regular", "Bold"].map(async (weight) => {
-        const response = await fetch(`/fonts/NotoSansDevanagari-${weight}.ttf`);
+        const response = await fetch(`/fonts/Hind-${weight}.ttf`);
         if (!response.ok) throw new Error("Unable to load the bilingual PDF font. Please retry.");
         const bytes = new Uint8Array(await response.arrayBuffer());
         let binary = "";
@@ -44,7 +44,7 @@ export function FactsheetPdfButton(props: FactsheetPdfOptions) {
     <div className="flex flex-col items-end gap-1">
       <Button type="button" variant="accent" onClick={downloadPdf} disabled={generating}>
         {generating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-        {generating ? "Generating PDF" : "Download PDF"}
+        {generating ? "Generating Factsheet" : "Generate Factsheet"}
       </Button>
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     </div>

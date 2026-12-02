@@ -218,17 +218,17 @@ test("missing forms remain explicitly unreported and summary-only columns are re
   assert.ok(tables.find((table) => table.id.endsWith("-form-2")).data.flat().every((value) => value === "Not reported"));
 });
 
-test("short factsheets select key indicators and recent periods without catalogue sample values", () => {
+test("factsheets include more key indicators and all five comparison years without sample values", () => {
   for (const category of catalog) {
     const tables = compactTables(category.id, bodyTables(body(category.id, "Example", category.forms)));
-    assert.ok(tables.length <= 8);
-    assert.ok(tables.reduce((count, table) => count + table.rows.length, 0) <= 20);
-    assert.ok(tables.every((table) => table.cols.length <= 3));
+    const indicators = tables.reduce((count, table) => count + table.rows.length, 0);
+    assert.ok(indicators > 20 && indicators <= 50);
     assert.ok(tables.every((table) => table.data.length === table.rows.length));
     const receiptsForm = category.id === "kshetra-panchayat" ? 2 : category.id === "nagar-nikay" ? 5 : 3;
     const receipts = tables.find((table) => table.id.endsWith(`-form-${receiptsForm}`));
-    assert.deepEqual(receipts.columnKeys, ["2023-24", "2024-25"]);
-    assert.ok(factsheetTemplates(category.id).every((table) => table.data.flat().every((value) => value === "Not loaded")));
+    assert.deepEqual(receipts.columnKeys, ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"]);
+    assert.ok(factsheetTemplates(category.id).every((table) => table.data.flat().every((value) => value === "-")));
+    assert.ok(factsheetTemplates(category.id).some((table) => table.unit === "%" && table.rows.length > 0));
   }
 });
 
@@ -236,10 +236,38 @@ test("short factsheets keep missing selected fields explicit and preserve zero v
   const source = form(3, [item("Grand total", { "2024-25": 0 })]);
   const tables = compactTables("gram-panchayat", bodyTables(body("gram-panchayat", "Example", [source])));
   const receipts = tables.find((table) => table.id.endsWith("-form-3"));
-  assert.equal(receipts.data[0][0], "0");
+  assert.equal(receipts.data[0][4], "0");
+  assert.deepEqual(receipts.data[0].slice(0, 4), ["-", "-", "-", "-"]);
   assert.equal(receipts.rows.length, 3);
   assert.ok(receipts.data.slice(1).flat().every((value) => value === "Not reported"));
   assert.match(receipts.note, /expected source labels/);
+});
+
+test("five-year grouped comparisons preserve both components and mark unavailable periods without estimates", () => {
+  const source = form(4, [item("MGNREGA", {
+    "2020-21.received": 0, "2020-21.used": 0, "2024-25.received": 12, "2024-25.used": 9,
+  })], "INR", [
+    { key: "2020-21.received" }, { key: "2020-21.used" },
+    { key: "2024-25.received" }, { key: "2024-25.used" },
+  ]);
+  const table = compactTables("kshetra-panchayat", bodyTables(body("kshetra-panchayat", "Example", [source])))
+    .find((table) => table.id.endsWith("-form-4"));
+  assert.deepEqual(table.columnKeys, ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"].flatMap((year) => [`${year}.received`, `${year}.used`]));
+  assert.deepEqual(table.data[0], ["0", "0", "-", "-", "-", "-", "-", "-", "12", "9"]);
+  assert.match(table.note, /no values are estimated/);
+});
+
+test("urban expenditure compares years from source row context instead of duplicating yearly totals", () => {
+  const source = form(7, [
+    { ...item("Grand total (1 to 8)", { total: 15 }), head: "Year 2020-21" },
+    { ...item("Grand total (1 to 8)", { total: 0 }), head: "Year 2024-25" },
+  ], "INR", [{ key: "total" }]);
+  const table = compactTables("nagar-nikay", bodyTables(body("nagar-nikay", "Example", [source])))
+    .find((table) => table.id.endsWith("-form-7"));
+  assert.deepEqual(table.columnKeys, ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"]);
+  assert.deepEqual(table.data, [["15", "-", "-", "-", "0"]]);
+  source.items.push({ ...source.items[0] });
+  assert.throws(() => compactTables("nagar-nikay", bodyTables(body("nagar-nikay", "Example", [source]))), /Multiple urban expenditure totals/);
 });
 
 test("calculated ratios normalize currency and never turn missing or zero denominators into zero", () => {
@@ -254,6 +282,36 @@ test("calculated ratios normalize currency and never turn missing or zero denomi
   assert.equal(calculatedTables("kshetra-panchayat", forms)[0].data[0][0], "Unavailable");
   forms[0].items.push(item("Own source - subtotal", { "2024-25": 999 }));
   assert.equal(calculatedTables("kshetra-panchayat", forms)[0].rows.length, 1);
+});
+
+test("grant and expenditure shares use the matching totals and compatible currency units", () => {
+  const forms = [
+    form(3, [
+      item("Own revenue total (Tax + Non-tax)", { "2024-25": 100 }),
+      item("SFC devolution", { "2024-25": 200 }),
+      item("Central FC grant", { "2024-25": 300 }),
+      item("Grand total (as printed in source)", { "2024-25": 1000 }),
+    ], "INR_THOUSAND"),
+    form(4, [
+      item("Capital expenditure total", { "2024-25": 2 }),
+      item("Revenue expenditure total", { "2024-25": 8 }),
+      item("Grand total (1 to 5)", { "2024-25": 10 }),
+    ], "INR_LAKH"),
+  ];
+  const table = calculatedTables("jila-panchayat", forms)[0];
+  const values = new Map(table.rows.map((row, index) => [row[0], table.data[index][0]]));
+  assert.equal(values.get("SFC share of receipts (%)"), "20");
+  assert.equal(values.get("Central FC share of receipts (%)"), "30");
+  assert.equal(values.get("Capital share of expenditure (%)"), "20");
+  assert.equal(values.get("Revenue share of expenditure (%)"), "80");
+  assert.equal(values.get("Expenditure / receipts (%)"), "100");
+  const { formatFactValue } = loadTs("lib/factsheet.ts");
+  assert.equal(formatFactValue("0", "%"), "0%");
+  assert.equal(formatFactValue("20 [2/4]", "%"), "20% [2/4]");
+  assert.equal(formatFactValue("20%", "%"), "20%");
+  assert.equal(formatFactValue("Unavailable [0/4]", "%"), "Unavailable [0/4]");
+  assert.equal(formatFactValue("-", "%"), "-");
+  assert.equal(formatFactValue("20", "Number"), "20");
 });
 
 test("district sums normalize money, retain zero and coverage, and exclude percentages and rates", () => {
@@ -308,11 +366,11 @@ test("rural district uses ZP forms while block, village and urban use their own 
   const zp = body("jila-panchayat", "Bareilly", [form(3, [item("Grand total (as printed in source)", { "2024-25": 29 })])]);
   const districtResult = buildFactsheetData(district, [page("jila-panchayat", [zp])], locations);
   assert.ok(districtResult.tables.every((table) => table.id.startsWith("jila-panchayat-")));
-  assert.equal(districtResult.tables.find((table) => table.id.endsWith("-form-3")).data[0][0], "29");
+  assert.equal(districtResult.tables.find((table) => table.id.endsWith("-form-3")).data[0][4], "29");
   const scope = factsheetScope("/gp/bareilly/a/aaspur", "rural", locations);
   const record = body("gram-panchayat", "Aaspur", [form(3, [item("Grand total", { "2024-25": 17 })])]);
   const result = buildFactsheetData(scope, [page("gram-panchayat", [record])], locations);
-  assert.equal(result.tables.find((table) => table.id.endsWith("-form-3")).data[0][0], "17");
+  assert.equal(result.tables.find((table) => table.id.endsWith("-form-3")).data[0][4], "17");
   assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [record, record])], locations), /Duplicate API body/);
   const ambiguous = [...locations, { ...locations[1], code: 4, route: "/gp/bareilly/b/aaspur" }];
   assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [record])], ambiguous), /No uniquely matched/);

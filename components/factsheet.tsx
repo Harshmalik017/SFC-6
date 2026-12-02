@@ -64,9 +64,8 @@ export function Factsheet({ level, title, crumbs, preview, view = "rural", count
           )}
         </div>
       </div>}
-      {!hideHeader && !dataPath && <div className="flex justify-end"><FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={counts} /></div>}
       {!dataPath && children}
-      {!isState && dataPath ? <ApiFactsheet key={`${dataPath}-${view}`} path={dataPath} view={view} level={level} title={title}>{children}</ApiFactsheet> : !isState && <CatFilter key={view} sections={sections} theme={palette} />}
+      {!isState && dataPath ? <ApiFactsheet key={`${dataPath}-${view}`} path={dataPath} view={view} level={level} title={title}>{children}</ApiFactsheet> : <CatFilter key={view} sections={sections} theme={palette} actions={<FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={counts} />} />}
     </div>
   );
 }

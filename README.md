@@ -11,9 +11,11 @@ SFC Dashboard is an interactive explorer for the Sixth State Finance Commission 
 - Browse factsheet formats to compare indicators, reporting periods, and data-quality checks.
 - Open source reports, filter their pages, switch between Hindi and English, and export report tables as CSV or Excel.
 - Load department Prapatra data from the authenticated server-side API and browse complete 6/12/19-form responses.
-- Read short factsheets with around 12-20 key indicators, recent reporting periods, source units and calculation details. Full forms remain available in Reports.
+- Read curated factsheets with expanded profile, finance, grants, scheme, staffing, assets and service indicators. Annual comparisons show all five years from 2020-21 to 2024-25; periods not supplied by the source display "-" without estimates. Point-in-time fields keep their actual reference dates.
 - Use Zila Panchayat forms for Rural Districts, Kshetra Panchayat forms for Blocks, Gram Panchayat forms for villages and Nagar Nikay forms for urban bodies. Rural Districts show ZP accounts, not summed child-body accounts.
 - Export the same selected indicators in themed A4 portrait factsheet PDFs with bilingual source context.
+- Use the inline toolbar: All categories on the left and Generate Factsheet (PDF) on the right. Exports include all selected indicators regardless of the category filter.
+- View supported receipt/grant shares and expenditure ratios as percentages, including capital and revenue spending shares where source totals exist. Missing or nonpositive denominators are not turned into zero percentages.
 - Filter by entity type, district, entity ID, Nikay type, form, financial year, language, and zero-value inclusion.
 - Export Prapatra tables as CSV, Excel, or raw JSON while keeping missing, zero, and not-applicable values distinct.
 

@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import { autoTable, type HookData } from "jspdf-autotable";
-import { CATS, nr, type Cat, type Tbl, type View } from "./factsheet";
+import { CATS, formatFactValue, nr, type Cat, type Tbl, type View } from "./factsheet";
 import type { Counts } from "./locations";
 
 type Color = [number, number, number];
@@ -38,6 +38,7 @@ const categoryIcons: Record<Cat, Icon> = {
 };
 
 const text = (value: string) => value
+  .replace(/^Not loaded$/, "-")
   .replace(/₹/g, "INR ")
   .replace(/[–—−]/g, "-")
   .replace(/÷/g, "/")
@@ -122,12 +123,12 @@ function icon(doc: jsPDF, name: Icon, x: number, y: number, size: number, color:
 
 export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables, counts, fonts }: FactsheetPdfOptions) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const font = fonts ? "NotoSansDevanagari" : "helvetica";
+  const font = fonts ? "Hind" : "helvetica";
   if (fonts) {
-    doc.addFileToVFS("NotoSansDevanagari-Regular.ttf", fonts.regular);
-    doc.addFont("NotoSansDevanagari-Regular.ttf", font, "normal");
-    doc.addFileToVFS("NotoSansDevanagari-Bold.ttf", fonts.bold);
-    doc.addFont("NotoSansDevanagari-Bold.ttf", font, "bold");
+    doc.addFileToVFS("Hind-Regular.ttf", fonts.regular);
+    doc.addFont("Hind-Regular.ttf", font, "normal");
+    doc.addFileToVFS("Hind-Bold.ttf", fonts.bold);
+    doc.addFont("Hind-Bold.ttf", font, "bold");
   }
   const palette = palettes[levelSlug] ?? palettes.state;
   const width = doc.internal.pageSize.getWidth();
@@ -187,13 +188,15 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
   };
 
   const printTables = tables.flatMap((table) => {
-    const panels = Math.max(1, Math.ceil(table.cols.length / 4));
+    const fiveYearComparison = table.cols.length === 5 && (table.columnKeys ?? table.cols).every((key) => /^\d{4}-\d{2}$/.test(key));
+    const panelWidth = fiveYearComparison ? 5 : 4;
+    const panels = Math.max(1, Math.ceil(table.cols.length / panelWidth));
     return Array.from({ length: panels }, (_, index) => ({
       ...table,
       title: `${table.title}${panels > 1 ? ` (${index + 1}/${panels})` : ""}`,
-      cols: table.cols.slice(index * 4, index * 4 + 4),
-      data: table.data?.map((row) => row.slice(index * 4, index * 4 + 4)),
-      columnOffset: index * 4,
+      cols: table.cols.slice(index * panelWidth, (index + 1) * panelWidth),
+      data: table.data?.map((row) => row.slice(index * panelWidth, (index + 1) * panelWidth)),
+      columnOffset: index * panelWidth,
       calculations: index === panels - 1,
     }));
   });
@@ -227,9 +230,10 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
         body: rows.map((row, rowIndex) => [
           text([row.l, table.contexts?.[rowIndex]].filter(Boolean).join("\n")),
           text(row.u ?? table.unit),
-          ...table.cols.map((column, index) => text(
+          ...table.cols.map((column, index) => text(formatFactValue(
             table.data?.[rowIndex]?.[index] ?? counts[`${row.l}::${column}`] ?? (table.columnOffset + index === 0 ? counts[row.l] : undefined) ?? "-",
-          )),
+            row.u ?? table.unit,
+          ))),
         ]),
         theme: "plain",
         styles: {
@@ -237,7 +241,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
           textColor: [61, 43, 31], overflow: "linebreak",
           lineWidth: { bottom: 0.15 }, lineColor: [233, 227, 220],
         },
-        headStyles: { fillColor: palette.primary, textColor: [255, 255, 255], fontSize: 7.5, valign: "middle" },
+        headStyles: { font, fontStyle: "bold", fillColor: palette.primary, textColor: [255, 255, 255], fontSize: 8, valign: "middle" },
         columnStyles: {
           0: { cellWidth: table.cols.length > 2 ? 65 : 97 },
           1: { cellWidth: 22, textColor: [107, 98, 89], fontSize: 7 },
@@ -251,11 +255,11 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
         },
       });
       cursorY = lastTableY + 4;
-      if (table.src || table.note) {
+      if (table.sourceLabel || table.src || table.note) {
         reserve(15);
         autoTable(doc, {
           startY: cursorY, margin: { left: margin, right: margin, top: 35, bottom: 19 },
-          body: [[text([table.src, table.note].filter(Boolean).join("\n"))]],
+          body: [[text([table.sourceLabel ?? table.src, table.note].filter(Boolean).join("\n"))]],
           theme: "plain",
           styles: { font, fontSize: 7, cellPadding: 2, textColor: [100, 91, 82], overflow: "linebreak" },
           didDrawPage: trackTableEnd,

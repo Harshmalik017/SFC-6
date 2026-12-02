@@ -49,10 +49,7 @@ export function ApiFactsheet({ path, view, level, title, children }: { path: str
       <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}><RotateCcw className="h-4 w-4" />Retry department API</Button>
     </div>}
     {children}
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      {data?.source && <p className="max-w-3xl break-words text-xs leading-relaxed text-amber-900">{data.source}</p>}
-      <FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={{}} />
-    </div>
+    {data?.source && <p className="max-w-3xl break-words text-xs leading-relaxed text-amber-900">{data.source}</p>}
     {data && data.warnings.length > 0 && <details className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-950">
       <summary className="cursor-pointer font-semibold">Coverage and source checks ({data.warnings.length})</summary>
       <ul className="mt-2 list-inside list-disc space-y-1">{data.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
@@ -61,6 +58,6 @@ export function ApiFactsheet({ path, view, level, title, children }: { path: str
       <summary className="cursor-pointer font-semibold">Inspect individual submissions ({data.bodies.length})</summary>
       <div className="mt-3 flex flex-wrap gap-2">{data.bodies.map((body) => <Link key={body.path} href={body.path} className="rounded-full border border-amber-200 bg-white px-3 py-1 text-xs hover:underline">{body.name} · {body.type} · {body.forms} forms</Link>)}</div>
     </details>}
-    <CatFilter sections={sections} theme={theme} />
+    <CatFilter sections={sections} theme={theme} actions={<FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={{}} />} />
   </div>;
 }

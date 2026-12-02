@@ -1,13 +1,19 @@
 import type { Counts } from "./locations";
 import { canonicalEntityId } from "./entity-domain";
-import { districtTemplates, factsheetTemplates } from "./prapatra-factsheet";
+import { districtTemplates, factsheetTemplates, FACTSHEET_YEARS, numericValue } from "./prapatra-factsheet";
 export const DISCLAIMER ="This portal is an analytical demonstration environment — not an official Government of Uttar Pradesh website. Original information is drawn from Department for representation and visualization. For authoritative records and official transactions, refer to department's designated channels.";
 export const COPYRIGHT = "© 2026 Developer Details (Data Consultant). All Rights Reserved.";
 export type Cat = "Demography & Profile" | "Revenue & Receipts" | "Expenditure & Utilisation" | "Grants (SFC / CFC)" | "Government Schemes" | "Infrastructure & Services" | "Human Resources" | "Liabilities & Assets" | "Audit & Governance";
 export const CATS: Cat[] = ["Demography & Profile", "Revenue & Receipts", "Expenditure & Utilisation", "Grants (SFC / CFC)", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities & Assets", "Audit & Governance"];
 export type Row = string | [string, string, string?, string?];
 export const nr = (r: Row) => (typeof r === "string" ? { l: r, u: undefined, n: undefined, d: undefined } : { l: r[0], u: r[1], n: r[2], d: r[3] });
-export type Tbl = { id: string; title: string; cat: Cat; src: string; unit: string; cols: string[]; columnKeys?: string[]; rows: Row[]; data?: string[][]; contexts?: string[]; note?: string };
+export function formatFactValue(value: string, unit: string) {
+  if (!value || value === "Not loaded" || value === "—") return "-";
+  if (unit !== "%") return value;
+  const parts = /^(.+?)(\s+\[\d+\/\d+\])?$/.exec(value);
+  return parts && numericValue(parts[1]) !== undefined ? `${parts[1]}%${parts[2] ?? ""}` : value;
+}
+export type Tbl = { id: string; title: string; cat: Cat; src: string; sourceLabel?: string; unit: string; cols: string[]; columnKeys?: string[]; rows: Row[]; data?: string[][]; contexts?: string[]; note?: string };
 export type KPI = { label: string; value?: string };
 export type View = "rural" | "urban";
 export type Theme = { hero: string; pill: string; accent: string; heading: string; card: string; glow: string };
@@ -21,23 +27,30 @@ export const resolve = (l: Level, v: View, counts: Counts = {}) => {
   const s = l.views ? l.views[v] : { kpis: l.kpis, tables: l.tables };
   return { kpis: s.kpis.map((k) => ({ ...k, value: counts[k.label] ?? k.value })), tables: s.tables };
 };
-const Y = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"], NOW = ["As on 31 Mar 2025"], LK = "₹ lakh", CNT = "Number";
+const Y = FACTSHEET_YEARS, NOW = ["As on 31 Mar 2025"], LK = "₹ lakh", CNT = "Number";
 const p = (l: string, n: string, d: string): Row => [l, "%", n, d];
 const T = (id: string, title: string, cat: Cat, src: string, unit: string, cols: string[], rows: Row[]): Tbl => ({ id, title, cat, src, unit, cols, rows });
-const roll = (id: string, title: string, cat: Cat, u: string, rows: Row[]): Tbl => T(id, title, cat, "", u, Y, rows);
+const roll = (id: string, title: string, cat: Cat, u: string, rows: Row[]): Tbl => ({
+  ...T(id, title, cat, "", u, Y, rows),
+  sourceLabel: `State (${id.startsWith("r-") ? "Rural" : "Urban"} summary)`,
+  data: rows.map(() => Y.map(() => "-")),
+});
 const RR: Tbl[] = [
-  roll("r-rec", "Rural receipts by tier", "Revenue & Receipts", LK, ["Zila Panchayat", "Kshetra Panchayat", "Gram Panchayat", "Rural total", p("Gram Panchayat share of rural receipts (%)", "Gram Panchayat receipts", "Rural total receipts")]),
-  roll("r-exp", "Rural expenditure by tier", "Expenditure & Utilisation", LK, ["Zila Panchayat", "Kshetra Panchayat", "Gram Panchayat", "Rural total", p("Spending rate – rural (%)", "Rural expenditure", "Rural receipts")]),
+  roll("r-rec", "Rural receipts by tier", "Revenue & Receipts", LK, ["Zila Panchayat", "Kshetra Panchayat", "Gram Panchayat", "Rural total", p("Zila Panchayat share of rural receipts (%)", "Zila Panchayat receipts", "Rural total receipts"), p("Kshetra Panchayat share of rural receipts (%)", "Kshetra Panchayat receipts", "Rural total receipts"), p("Gram Panchayat share of rural receipts (%)", "Gram Panchayat receipts", "Rural total receipts")]),
+  roll("r-exp", "Rural expenditure by tier", "Expenditure & Utilisation", LK, ["Zila Panchayat", "Kshetra Panchayat", "Gram Panchayat", "Rural total", p("Spending rate – Zila Panchayat (%)", "Zila Panchayat expenditure", "Zila Panchayat receipts"), p("Spending rate – Kshetra Panchayat (%)", "Kshetra Panchayat expenditure", "Kshetra Panchayat receipts"), p("Spending rate – Gram Panchayat (%)", "Gram Panchayat expenditure", "Gram Panchayat receipts"), p("Spending rate – rural (%)", "Rural expenditure", "Rural receipts")]),
   roll("r-gr", "Rural SFC & CFC grants", "Grants (SFC / CFC)", LK, ["SFC received – rural", "CFC received – rural", p("SFC utilisation – rural (%)", "SFC expenditure", "SFC received"), p("CFC utilisation – rural (%)", "CFC expenditure", "CFC received")]),
-  roll("r-aud", "Audit coverage by tier", "Audit & Governance", "%", [p("Zila Panchayats audited (%)", "ZPs audited", "ZPs due"), p("Kshetra Panchayats audited (%)", "KPs audited", "KPs due"), p("Gram Panchayats audited (%)", "GPs audited", "GPs due")]),
+  roll("r-aud", "Audit coverage by tier", "Audit & Governance", "%", [p("Zila Panchayats audited (%)", "Zila Panchayats audited", "Zila Panchayats due"), p("Kshetra Panchayats audited (%)", "Kshetra Panchayats audited", "Kshetra Panchayats due"), p("Gram Panchayats audited (%)", "Gram Panchayats audited", "Gram Panchayats due")]),
 ];
 const UR: Tbl[] = [
-  roll("u-rec", "Nagar Nikay receipts by body type", "Revenue & Receipts", LK, ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Nagar Nikay total", p("Own-source share of Nagar Nikay receipts (%)", "Own-source revenue", "Nagar Nikay total receipts")]),
-  roll("u-exp", "Nagar Nikay expenditure by body type", "Expenditure & Utilisation", LK, ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Nagar Nikay total", p("Spending rate – urban (%)", "Nagar Nikay expenditure", "Nagar Nikay receipts")]),
+  roll("u-rec", "Nagar Nikay receipts by body type", "Revenue & Receipts", LK, ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Nagar Nikay total", p("Nagar Nigam share of urban receipts (%)", "Nagar Nigam receipts", "Nagar Nikay total receipts"), p("Nagar Palika Parishad share of urban receipts (%)", "Nagar Palika Parishad receipts", "Nagar Nikay total receipts"), p("Nagar Panchayat share of urban receipts (%)", "Nagar Panchayat receipts", "Nagar Nikay total receipts"), p("Own-source share of Nagar Nikay receipts (%)", "Own-source revenue", "Nagar Nikay total receipts")]),
+  roll("u-exp", "Nagar Nikay expenditure by body type", "Expenditure & Utilisation", LK, ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Nagar Nikay total", p("Spending rate – Nagar Nigam (%)", "Nagar Nigam expenditure", "Nagar Nigam receipts"), p("Spending rate – Nagar Palika Parishad (%)", "Nagar Palika Parishad expenditure", "Nagar Palika Parishad receipts"), p("Spending rate – Nagar Panchayat (%)", "Nagar Panchayat expenditure", "Nagar Panchayat receipts"), p("Spending rate – urban (%)", "Nagar Nikay expenditure", "Nagar Nikay receipts")]),
   roll("u-gr", "Urban SFC & CFC grants", "Grants (SFC / CFC)", LK, ["SFC received – urban", "CFC received – urban", p("SFC utilisation – urban (%)", "SFC expenditure", "SFC received"), p("CFC utilisation – urban (%)", "CFC expenditure", "CFC received")]),
   roll("u-aud", "Audit coverage by body type", "Audit & Governance", "%", [p("Nagar Nigams audited (%)", "Nagar Nigams audited", "Nagar Nigams due"), p("Palika Parishads audited (%)", "Palika Parishads audited", "Palika Parishads due"), p("Nagar Panchayats audited (%)", "Nagar Panchayats audited", "Nagar Panchayats due")]),
 ];
-const cnt = (id: string, rows: string[]) => T(id, "Local-body counts", "Demography & Profile", "Location master files", CNT, NOW, rows);
+const cnt = (id: string, rows: string[]): Tbl => ({
+  ...T(id, "Local-body counts", "Demography & Profile", "Location master files", CNT, NOW, rows),
+  sourceLabel: "State (Location master)",
+});
 export type Check = { id: string; name: string; rule: string; tables: string; method: string };
 export const CHECKS: Check[] = [
   { id: "c1", name: "Receipts vs expenditure", rule: "Total expenditure ≤ total receipts + opening balance (tolerance ±5%)", tables: "Receipts ↔ Expenditure", method: "Arithmetic reconciliation" },

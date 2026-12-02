@@ -30,11 +30,15 @@ function loadTs(relativePath) {
 const { createFactsheetPdf } = loadTs("lib/factsheet-pdf.ts");
 const { getLevel, resolve } = loadTs("lib/factsheet.ts");
 const { bodyTables } = loadTs("lib/prapatra-factsheet.ts");
+const fonts = {
+  regular: fs.readFileSync(path.join(root, "public/fonts/Hind-Regular.ttf")).toString("base64"),
+  bold: fs.readFileSync(path.join(root, "public/fonts/Hind-Bold.ttf")).toString("base64"),
+};
 
 function capturePdf(options) {
   const drawn = [];
   const event = ["preProcessText", function (payload) {
-    drawn.push({ text: payload.text.flat().join(" "), y: payload.y, page: this.internal.getCurrentPageInfo().pageNumber });
+    drawn.push({ text: payload.text.flat().join(" "), y: payload.y, page: this.internal.getCurrentPageInfo().pageNumber, font: this.getFont().fontName });
   }];
   jsPDF.API.events.push(event);
   try {
@@ -102,10 +106,6 @@ test("long multi-page tables repeat titles and keep urban labels and content ins
 
 test("all 49 API forms export with bilingual context, all wide columns and visible calculation cards", () => {
     const catalog = JSON.parse(fs.readFileSync(path.join(root, "data/prapatra-catalog.json"), "utf8"));
-    const fonts = {
-      regular: fs.readFileSync(path.join(root, "public/fonts/NotoSansDevanagari-Regular.ttf")).toString("base64"),
-      bold: fs.readFileSync(path.join(root, "public/fonts/NotoSansDevanagari-Bold.ttf")).toString("base64"),
-    };
     for (const category of catalog) {
       const tables = bodyTables({
         entity: { entityId: category.id, entityType: category.id, name: "Test", district: "Test" }, forms: category.forms,
@@ -123,11 +123,40 @@ test("all 49 API forms export with bilingual context, all wide columns and visib
     }
 });
 
+test("embedded heading fonts contain actual English and Hindi glyphs and retain percentage symbols", () => {
+    const { doc, drawn } = capturePdf({
+      title: "English heading", levelLabel: "Zila Panchayat", levelSlug: "jila-panchayat", counts: {}, fonts,
+      tables: [{
+        id: "percent", title: "Capital expenditure share", cat: "Expenditure & Utilisation", src: "",
+        unit: "%", cols: ["2024-25"], rows: [["Capital share (%)", "%"]], data: [["25"]],
+      }],
+    });
+    for (const style of ["normal", "bold"]) {
+      const metadata = doc.getFont("Hind", style).metadata;
+      for (const char of "SFC English 0123456789%ग्राम") {
+        assert.ok(metadata.characterToGlyph(char.codePointAt(0)) > 0, `Missing ${char} in ${style} PDF font`);
+      }
+    }
+    assert.ok(drawn.some((item) => item.text === "English heading" && item.font === "Hind"));
+    assert.ok(drawn.some((item) => item.text === "Capital expenditure share" && item.font === "Hind"));
+    assert.ok(drawn.some((item) => item.text === "25%"));
+});
+
 test("unavailable-data format export contains forms but never the website API error or retry banner", () => {
     const level = getLevel("nagar-nikay");
     const { drawn } = capturePdf({ title: "Example", levelLabel: level.label, levelSlug: level.slug, tables: level.tables, counts: {} });
     const strings = drawn.map((item) => item.text).join("\n");
     assert.match(strings, /Form 19/);
-    assert.match(strings, /Not loaded/);
-    assert.doesNotMatch(strings, /API token|No demo data|Retry department API|Format only|Awaiting/);
+    assert.ok(drawn.some((item) => item.text === "-"));
+    assert.match(strings, /Nagar Nikay \(Form 1\)/);
+    assert.doesNotMatch(strings, /Not loaded|SFC Prapatra API \/|API token|No demo data|Retry department API|Format only|Awaiting/);
+});
+
+test("State finance never substitutes matching location-master body counts", () => {
+    const level = getLevel("state");
+    const tables = resolve(level, "urban").tables.filter((table) => table.cat !== "Demography & Profile");
+    const { drawn } = capturePdf({ title: "Uttar Pradesh", levelLabel: level.label, levelSlug: level.slug, view: "urban", tables, counts: { "Nagar Nigam": "987654321" } });
+    const strings = drawn.map((item) => item.text).join("\n");
+    assert.doesNotMatch(strings, /987654321/);
+    assert.ok(drawn.some((item) => item.text === "-"));
 });
