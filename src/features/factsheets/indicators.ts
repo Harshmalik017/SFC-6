@@ -4,19 +4,21 @@ import { numericValue } from "@/lib/domain/numbers";
 import { FACTSHEET_YEARS } from "@/lib/domain/years";
 import type { Cat, Row, Tbl } from "./model";
 import type { PrapatraEntityData, PrapatraForm, PrapatraItem, PrapatraUnit } from "../../lib/api/prapatra-types";
+import { reportingYears } from "./presentation";
+import { auditTable } from "./reclassify";
 
 const categories: Record<EntityId, Cat[]> = {
-  "gram-panchayat": ["Demography & Profile", "Revenue & Receipts", "Revenue & Receipts", "Expenditure & Utilisation", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities & Assets", "Liabilities & Assets", "Grants (SFC / CFC)", "Grants (SFC / CFC)", "Revenue & Receipts"],
+  "gram-panchayat": ["Demography & Profile", "Revenue & Receipts", "Revenue & Receipts", "Expenditure & Utilisation", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities", "Assets", "Grants (SFC / CFC)", "Grants (SFC / CFC)", "Dues"],
   "kshetra-panchayat": ["Demography & Profile", "Revenue & Receipts", "Expenditure & Utilisation", "Government Schemes", "Grants (SFC / CFC)", "Grants (SFC / CFC)"],
   "jila-panchayat": ["Demography & Profile", "Revenue & Receipts", "Revenue & Receipts", "Expenditure & Utilisation", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities & Assets", "Liabilities & Assets", "Grants (SFC / CFC)", "Grants (SFC / CFC)", "Revenue & Receipts"],
   "nagar-nikay": ["Demography & Profile", "Demography & Profile", "Revenue & Receipts", "Revenue & Receipts", "Revenue & Receipts", "Government Schemes", "Expenditure & Utilisation", "Expenditure & Utilisation", "Infrastructure & Services", "Infrastructure & Services", "Human Resources", "Revenue & Receipts", "Liabilities & Assets", "Infrastructure & Services", "Liabilities & Assets", "Liabilities & Assets", "Revenue & Receipts", "Infrastructure & Services", "Infrastructure & Services"],
 };
 
 const financialForms: Record<EntityId, number[]> = {
-  "gram-panchayat": [3, 4, 5, 8, 9, 10, 11, 12],
+  "gram-panchayat": [3, 4, 5, 10, 11],
   "kshetra-panchayat": [2, 3, 4, 5, 6],
-  "jila-panchayat": [3, 4, 5, 8, 9, 10, 11, 12],
-  "nagar-nikay": [4, 5, 6, 7, 8, 12, 13, 15, 16, 18],
+  "jila-panchayat": [3, 4, 5, 10, 11],
+  "nagar-nikay": [4, 5, 6, 7, 8, 12, 18],
 };
 
 const moneyScale: Partial<Record<PrapatraUnit, number>> = {
@@ -31,7 +33,7 @@ const additiveUnits: Partial<Record<PrapatraUnit, { scale: number; label: string
   SQ_KM: { scale: 1, label: "sq km" }, HECTARE: { scale: 0.01, label: "sq km" }, SQ_M: { scale: 0.000001, label: "sq km" },
 };
 
-function formCategory(type: EntityId, formNo: number): Cat {
+export function formCategory(type: EntityId, formNo: number): Cat {
   return categories[type][formNo - 1] ?? "Demography & Profile";
 }
 
@@ -40,7 +42,7 @@ function formSourceLabel(type: EntityId, numbers: number[]) {
   return `${ENTITY_DOMAINS[type].label} (${forms.length === 1 ? "Form" : "Forms"} ${forms.join(", ")})`;
 }
 
-function formTable(type: EntityId, form: PrapatraForm, preview = false): Tbl {
+export function formTable(type: EntityId, form: PrapatraForm, preview = false): Tbl {
   const columns = headerColumns(form, "en");
   const extra = [
     ...(form.total ? [{ ...form.total, head: "", subHead: null }] : []),
@@ -63,24 +65,29 @@ function formTable(type: EntityId, form: PrapatraForm, preview = false): Tbl {
   };
 }
 
-type IndicatorSelection = { title: string; labels: string[]; columns?: string[] };
+export function formTemplates(type: EntityId, forms: PrapatraForm[]): Tbl[] {
+  return forms.map((form) => formTable(type, form, true));
+}
+
+type IndicatorSelection = { title: string; labels: string[]; heads?: string[]; all?: boolean; columns?: string[]; suffixes?: string[] };
+export { FACTSHEET_YEARS };
 const importantIndicators: Record<EntityId, Record<number, IndicatorSelection>> = {
   "gram-panchayat": {
-    1: { title: "Basic details", labels: ["Female", "Male", "Total", "Total area", "Inhabited revenue villages", "Wards", "Public toilets", "Handpumps", "Solar street-light poles"], columns: ["value"] },
-    3: { title: "Income and funds received", labels: ["Grant under Central FC", "SFC devolution", "Grand total"] },
+    1: {
+      title: "Basic details", columns: ["value"], labels: [],
+      // Only whole form sections: 2011 population, education, health and sanitation counts.
+      heads: ["वर्ष 2011 की जनगणना के अनुसार पंचायत की जनसंख्या", "शिक्षण अवस्थापना (संख्या)", "चिकित्सा एवं स्वास्थ्य अवस्थापना (संख्या)", "स्वच्छता एवं सफाई (संख्या)"],
+    },
+    3: { title: "Income and funds received", labels: ["Grant under Central FC", "SFC devolution", "Grand total"], all: true },
     4: { title: "Expenditure", labels: ["Total (Revenue expenditure)", "Total (Capital expenditure)", "Road construction", "Drains construction", "Public toilets construction", "Grand total"] },
     5: { title: "Key schemes", labels: ["MGNREGA", "Pradhan Mantri Awas Yojana", "Swachh Bharat Mission (Gramin)"] },
-    6: { title: "Infrastructure", labels: ["Non-residential buildings", "Road length"] },
-    7: { title: "Staffing", labels: ["Grand total"] },
-    8: { title: "Outstanding payments", labels: ["Salary and allowances payable", "Pension payable", "Total"] },
-    9: { title: "Assets and deposits", labels: ["Deposits in bank and post office", "Grand total"] },
     10: { title: "State Finance Commission grants", labels: ["Amount received", "Balance"] },
     11: { title: "Central Finance Commission grants", labels: ["Amount received", "Drinking water and sanitation", "Solid liquid waste management"] },
   },
   "kshetra-panchayat": {
-    1: { title: "Basic details", labels: ["Total population", "Scheduled Castes", "Scheduled Tribes", "Elected members", "Gram Panchayats in block", "Territorial constituencies/wards (as on 31 March 2025)"], columns: ["total", "value"] },
-    2: { title: "Income and funds received", labels: ["SFC funds", "Central FC grant", "State government grant", "Own source - subtotal", "Grand total"] },
-    3: { title: "Expenditure", labels: ["Spent from SFC funds", "Spent from Central FC grant", "Spent from Own source - subtotal", "Grand total"] },
+    1: { title: "Basic details", labels: ["Total population", "Scheduled Castes", "Scheduled Tribes", "Elected members", "Gram Panchayats in block", "Territorial constituencies/wards (as on 31 March 2025)"], columns: ["female", "male", "total", "value"] },
+    2: { title: "Income and funds received", labels: ["SFC funds", "Central FC grant", "State government grant", "Award money", "Own source - subtotal", "Grand total"] },
+    3: { title: "Expenditure", labels: ["Spent from SFC funds", "Spent from Central FC grant", "Spent from State government grant", "Spent from award money", "Spent from Own source - subtotal", "Grand total"] },
     4: { title: "Key schemes", labels: ["MGNREGA", "PM Awas Yojana", "Swachh Bharat Mission", "Rural drinking water scheme"] },
     5: { title: "State Finance Commission grants", labels: ["PHC operation", "Grand total"] },
     6: { title: "Central Finance Commission grants", labels: ["Drinking water and sanitation", "Solid liquid waste management", "Grand total"] },
@@ -90,24 +97,16 @@ const importantIndicators: Record<EntityId, Record<number, IndicatorSelection>> 
     3: { title: "Income and funds received", labels: ["Tax revenue total", "Non-tax total", "Own revenue total (Tax + Non-tax)", "Central FC grant", "SFC devolution", "Grand total (as printed in source)"] },
     4: { title: "Expenditure", labels: ["Revenue expenditure total", "Capital expenditure total", "Maintenance of assets total", "Social services total", "Grand total (1 to 5)"] },
     5: { title: "Key schemes", labels: ["MGNREGA", "Pradhan Mantri Awas Yojana", "Swachh Bharat Mission (Gramin)", "Grand total"] },
-    6: { title: "Infrastructure", labels: ["Non-residential buildings", "Road length", "Number of bridges"] },
-    7: { title: "Staffing", labels: ["Grand total"] },
-    8: { title: "Outstanding payments", labels: ["Salary and Allowances Payable", "Pension Payable", "Total"] },
-    9: { title: "Asset details", labels: ["Grand total"] },
+    7: { title: "Staffing", labels: ["Grand total"], suffixes: [".salary"] },
     10: { title: "State Finance Commission grants", labels: ["Amount received", "Total expenditure (2)", "Balance (1-2)"] },
     11: { title: "Central Finance Commission grants", labels: ["Amount received", "Total expenditure (2)", "Balance (1-2)"] },
   },
   "nagar-nikay": {
-    1: { title: "Basic details", labels: ["Population 2011", "Scheduled Caste population", "Scheduled Tribe population", "Area", "Wards", "Slums - count", "Slums - population"], columns: ["total", "value"] },
+    1: { title: "Basic details", labels: ["Population 2011", "Scheduled Caste population", "Scheduled Tribe population", "Area", "Wards", "Slums - count", "Slums - population"], columns: ["male", "female", "total", "value"] },
     5: { title: "Income and grants", labels: ["Own tax/fee revenue", "SFC transfers", "CFC grants", "Total other grants", "Total"] },
     6: { title: "Scheme funds", labels: ["Grand total"] },
     7: { title: "Essential services expenditure", labels: ["Grand total (1 to 8)"], columns: ["total"] },
-    10: { title: "Roads", labels: ["RCC road", "Bitumen road", "New roads constructed", "Total (construction + repair)"] },
-    11: { title: "Staffing", labels: ["Total"] },
-    13: { title: "Outstanding payments", labels: ["Payable to Electricity Corporation", "Salary and Allowance Liabilities", "Total"] },
-    14: { title: "Water supply", labels: ["Annual water production", "Per capita daily drinking water availability", "Domestic connections", "Non-domestic connections"] },
-    16: { title: "Immovable assets", labels: ["Total"] },
-    19: { title: "Waste and sewerage", labels: ["Estimated waste generated per day", "Total expenditure on waste disposal in 2024-25", "Percentage of total expenditure spent on waste disposal", "Number of Sewage Treatment Plants (STP)"] },
+    11: { title: "Staffing", labels: ["Total"], suffixes: [".salary"] },
   },
 };
 
@@ -115,8 +114,37 @@ export function factsheetForms(type: EntityId) {
   return Object.keys(importantIndicators[type]).map(Number).sort((a, b) => a - b);
 }
 
-export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
-  return tables.flatMap((table): Tbl[] => {
+// Money forms always keep every sub-section total (subtotal, "Total (3)", grand total) next to the selected rows.
+const SECTION_TOTAL = /^(grand total|subtotal|total)\b|[\s–-](sub-?total|total)(\s*\(.*\))?$/i;
+function isSectionTotal(type: EntityId, formNo: number, name: string) {
+  const staffing = formNo === 7 && (type === "gram-panchayat" || type === "jila-panchayat");
+  return (financialForms[type].includes(formNo) || staffing) && !(type === "nagar-nikay" && formNo === 7) && SECTION_TOTAL.test(name) && !/area|loan|population/i.test(name);
+}
+
+// A percentage never mixes forms: ratios inside one form stay with that form's section, ratios across forms (e.g. Form 4 / Form 3) are not shown.
+function splitCalculated(table: Tbl): Tbl[] {
+  if (!table.id.endsWith("-calculated")) return [table];
+  const forms = table.rows.map((row) => {
+    const [, , numerator, denominator] = typeof row === "string" ? [] : row;
+    const a = /^Form (\d+):/.exec(numerator ?? "")?.[1], b = /^Form (\d+):/.exec(denominator ?? "")?.[1];
+    return a && a === b ? Number(a) : undefined;
+  });
+  if (forms.every((form) => form === undefined)) return [table];
+  const type = table.id.replace(/-calculated$/, "") as EntityId;
+  return [...new Set(forms.filter((form): form is number => form !== undefined))].map((formNo) => {
+    const indexes = forms.flatMap((form, index) => form === formNo ? [index] : []);
+    return {
+      ...table, id: `${table.id.replace(/-calculated$/, "")}-form-${formNo}-calculated`, cat: "Key Percentages",
+      title: `${table.title} · ${formCategory(type, formNo) === "Expenditure & Utilisation" ? "spending" : "income"}`,
+      rows: indexes.map((index) => table.rows[index]), data: table.data && indexes.map((index) => table.data![index]),
+      contexts: table.contexts && indexes.map((index) => table.contexts![index]),
+    };
+  });
+}
+
+export function compactTables(type: EntityId, rawTables: Tbl[]): Tbl[] {
+  const tables = rawTables.flatMap(splitCalculated);
+  return [...tables.flatMap((table): Tbl[] => {
     const formNo = Number(/-form-(\d+)$/.exec(table.id)?.[1]);
     const selection = importantIndicators[type][formNo];
     const calculated = table.id.endsWith("-calculated");
@@ -124,10 +152,11 @@ export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
     const keys = table.columnKeys ?? table.cols;
     const available = keys.map((key, index) => ({ key, label: table.cols[index], index }));
     const annual = available.filter(({ key }) => /^\d{4}-\d{2}(?:\.|$)/.test(key));
+    const years = reportingYears([...keys, ...(table.contexts ?? []).flatMap((value) => value.match(/\b\d{4}-\d{2}\b/g) ?? [])]);
     const preferred = selection?.columns;
-    const suffixes = [...new Set(annual.map(({ key }) => key.slice(7)))];
+    const suffixes = selection?.suffixes ?? [...new Set(annual.map(({ key }) => key.slice(7)))];
     const columns = preferred ? available.filter(({ key }) => preferred.includes(key))
-      : annual.length ? FACTSHEET_YEARS.flatMap((year) => suffixes.map((suffix) => {
+      : annual.length ? years.flatMap((year) => suffixes.map((suffix) => {
         const key = `${year}${suffix}`;
         const reported = available.find((column) => column.key === key);
         if (reported) return reported;
@@ -137,7 +166,7 @@ export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
       })) : available;
     if (!columns.length) throw new Error(`No matching factsheet columns for ${ENTITY_DOMAINS[type].label}, Form ${formNo}.`);
     const selectedRows = table.rows.map((row, index) => ({ row, index, name: (typeof row === "string" ? row : row[0]).replace(/^\d+\.\s*/, "") }))
-      .filter(({ name }) => calculated || selection.labels.includes(name));
+      .filter(({ name, index }) => calculated || selection.all || selection.labels.includes(name) || isSectionTotal(type, formNo, name) || selection.heads?.some((head) => (table.contexts?.[index] ?? "").startsWith(head)));
     const missing = selection?.labels.filter((name) => !selectedRows.some((row) => row.name === name)) ?? [];
     const title = selection ? `${table.title.includes(" / Form ") ? table.title.split(" / Form ")[0] + " / " : ""}${selection.title}` : table.title;
     if (type === "nagar-nikay" && formNo === 7) {
@@ -146,16 +175,16 @@ export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
       if (units.size > 1) throw new Error("Urban expenditure totals have incompatible units across reporting years.");
       for (const { index } of selectedRows) {
         const year = /\b\d{4}-\d{2}\b/.exec(table.contexts?.[index] ?? "")?.[0];
-        if (!year || !FACTSHEET_YEARS.includes(year)) throw new Error("Urban expenditure totals require an explicit supported reporting year in their source context.");
+        if (!year) throw new Error("Urban expenditure totals require an explicit reporting year in their source context.");
         if (byYear.has(year)) throw new Error(`Multiple urban expenditure totals were returned for ${year}.`);
         byYear.set(year, index);
       }
       const totalColumn = columns.find((column) => column.key === "total")!;
       return [{
-        ...table, title, cols: [...FACTSHEET_YEARS], columnKeys: [...FACTSHEET_YEARS],
+        ...table, title, cols: years, columnKeys: years,
         rows: [[selection.labels[0], units.values().next().value ?? table.unit]],
         contexts: [],
-        data: [FACTSHEET_YEARS.map((year) => {
+        data: [years.map((year) => {
           const index = byYear.get(year);
           const value = index === undefined ? "-" : table.data?.[index]?.[totalColumn.index] ?? "Not reported";
           return value === "Not loaded" ? "-" : value;
@@ -187,6 +216,33 @@ export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
         ...(columns.some((column) => column.index < 0) ? ["Five-year comparison: '-' means information is unavailable for that period; no values are estimated."] : []),
       ].filter(Boolean).join(" ") || undefined,
     }];
+  }), ...tables.flatMap(auditTable)];
+}
+
+export function factsheetTemplates(type: EntityId, forms: PrapatraForm[]): Tbl[] {
+  const blankForms = forms.map((form) => ({
+    ...form, items: form.items.map((item) => ({ ...item, values: null })),
+  }));
+  const percentages = calculatedTables(type, blankForms)
+    .filter((table) => table.id === `${type}-calculated`)
+    .map((table) => ({ ...table, data: table.rows.map(() => table.cols.map(() => "-")) }));
+  return compactTables(type, [...formTemplates(type, forms), ...percentages]);
+}
+
+export function districtTemplates(view: "rural" | "urban", definitions: PrapatraForm[]): Tbl[] {
+  if (view === "rural") return factsheetTemplates("jila-panchayat", definitions);
+  const type = "nagar-nikay";
+  const forms = definitions.map((form) => ({
+    ...form, items: form.items.map((item) => ({ ...item, values: null })),
+  }));
+  return ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"].flatMap((group) => {
+    const format = aggregateTables(type, [{
+      entity: { entityId: "format", entityType: type, name: "Format", district: "" }, forms,
+    }], 1, group);
+    return compactTables(type, format.tables).map((table) => ({
+      ...table, data: table.rows.map(() => table.cols.map(() => "-")),
+      note: `${table.note ?? ""} Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed.`,
+    }));
   });
 }
 
@@ -228,13 +284,31 @@ function financialRows(type: EntityId, forms: PrapatraForm[]) {
   ];
 }
 
+export function financialComponents(type: EntityId, bodies: PrapatraEntityData[]) {
+  const totals = new Map<string, { numerator: number; denominator: number; count: number }>();
+  for (const body of bodies) for (const row of financialRows(type, body.forms)) {
+    const keys = [...new Set([...headerColumns(row.source.form, "en"), ...headerColumns(row.total.form, "en")].map((column) => column.key))];
+    for (const key of keys) {
+      const numerator = monetaryValue(row.source.form, row.source.item, key);
+      const denominator = monetaryValue(row.total.form, row.total.item, key);
+      if (numerator === undefined || denominator === undefined || denominator < 0) continue;
+      const id = `${row.name}::${key}`;
+      const previous = totals.get(id) ?? { numerator: 0, denominator: 0, count: 0 };
+      totals.set(id, { numerator: previous.numerator + numerator, denominator: previous.denominator + denominator, count: previous.count + 1 });
+    }
+  }
+  return totals;
+}
+
 export function calculatedTables(type: EntityId, forms: PrapatraForm[]): Tbl[] {
   const financial = financialRows(type, forms);
   const tables: Tbl[] = [];
   if (financial.length) {
-    const columns = headerColumns(financial[0].total.form, "en");
+    const columns = [...new Map(financial.flatMap(({ source, total }) => [
+      ...headerColumns(source.form, "en"), ...headerColumns(total.form, "en"),
+    ]).map((column) => [column.key, column])).values()];
     tables.push({
-      id: `${type}-calculated`, title: "Key financial percentages", cat: "Revenue & Receipts",
+      id: `${type}-calculated`, title: "Key financial percentages", cat: "Key Percentages",
       src: "Calculated from department form entries", unit: "%", cols: columns.map((column) => column.label),
       sourceLabel: formSourceLabel(type, financial.flatMap(({ source, total }) => [source.form.formNo, total.form.formNo])),
       columnKeys: columns.map((column) => column.key),
@@ -304,7 +378,7 @@ function schema(form: PrapatraForm) {
   });
 }
 
-export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], eligible: number, group: string, expectedForms?: number[]): { tables: Tbl[]; warnings: string[] } {
+export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], eligible: number, group: string, expectedForms?: number[], onValue?: (tableId: string, row: number, column: string, value: number, count: number) => void): { tables: Tbl[]; warnings: string[] } {
   const warnings = bodies.flatMap((body) => validateBody(body, expectedForms));
   const numbers = [...new Set(bodies.flatMap((body) => body.forms.map((form) => form.formNo)))].sort((a, b) => a - b);
   const tables = numbers.map((number): Tbl => {
@@ -343,7 +417,9 @@ export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], el
           const value = numericValue(source.values?.[column.key]);
           return scale && value !== undefined ? [value * scale] : [];
         });
-        return values.length ? `${numberText(values.reduce((sum, value) => sum + value, 0))} [${values.length}/${eligible}]` : `Not reported [0/${eligible}]`;
+        const total = values.reduce((sum, value) => sum + value, 0);
+        if (values.length) onValue?.(`${group}-${table.id}`, rowIndex, column.key, total, values.length);
+        return values.length ? `${numberText(total)} [${values.length}/${eligible}]` : `Not reported [0/${eligible}]`;
       })),
       unit: "₹ lakh",
       rows: table.rows.map((row, index): Row => {
@@ -357,7 +433,7 @@ export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], el
   if (names.length) {
     const keys = [...new Set(financial.flatMap((row) => headerColumns(row.total.form, "en").map((column) => column.key)))];
     tables.push({
-      id: `${group}-calculated`, title: `${group} / Key financial percentages`, cat: "Revenue & Receipts",
+      id: `${group}-calculated`, title: `${group} / Key financial percentages`, cat: "Key Percentages",
       src: "Ratio of component totals over the same reporting bodies, not an average of percentages", unit: "%", cols: keys,
       sourceLabel: formSourceLabel(type, financial.flatMap(({ source, total }) => [source.form.formNo, total.form.formNo])),
       columnKeys: keys,

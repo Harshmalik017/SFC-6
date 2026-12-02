@@ -16,6 +16,9 @@
 - Removed Reports API branding/metric and the public Geography backend-requirements section; requirements remain in API documentation.
 - Preserved controls, downloads, calculations, error codes/statuses, official source labels and meaningful data limitations.
 
+## Report downloads
+- Removed CSV and Excel downloads (and the shared CSV export helper); the API form table keeps JSON download only.
+
 ## Source and API organization
 - Moved the application into `src` with route, shared UI, feature, API and domain boundaries.
 - Replaced root/statewide directory discovery with scoped single-page location requests.

@@ -4,27 +4,28 @@ import { loadLevel } from "../templates";
 import { loadFactsheet } from "../server";
 import type { FactsheetData } from "../data";
 import type { View } from "../model";
+import { demoTables } from "../demo";
 import { reportApiFailure } from "@/lib/api/errors";
 import { RealtimeApiNotice } from "@/components/shared/realtime-api-notice";
 import { apiDistrictPath } from "@/features/locations/api-locations";
 import { LocationChildren } from "@/features/locations/components/location-children";
 import { ENTITY_DOMAINS } from "@/lib/domain/entity-domain";
 
-export async function LocationFactsheet({ path, levelSlug, view = "rural" }: { path: string; levelSlug: string; view?: View }) {
+export async function LocationFactsheet({ path, levelSlug, view = "rural", demo = false }: { path: string; levelSlug: string; view?: View; demo?: boolean }) {
   const level = await loadLevel(levelSlug, view);
   let data: FactsheetData | undefined;
   let error;
   try {
-    data = await loadFactsheet(path, view);
+    if (!demo) data = await loadFactsheet(path, view);
   } catch (cause) {
     error = reportApiFailure(cause, "Location factsheet");
   }
   const district = data?.district;
   const isDistrict = level.slug === "district";
   const fallbackTitle = decodeURIComponent(path.split("/").at(-1) ?? level.label).replace(/-/g, " ");
-  const title = isDistrict ? district ?? fallbackTitle : data?.entity?.name ?? fallbackTitle;
+  const title = demo ? `Demo ${level.label}` : isDistrict ? district ?? fallbackTitle : data?.entity?.name ?? fallbackTitle;
   const reported = data?.tables ?? [];
-  const tables = data ? [
+  const tables = demo ? demoTables(level.tables) : data ? [
     ...reported,
     ...level.tables.filter((table) => !reported.some((entry) => entry.id === table.id) && (view !== "urban" || level.slug !== "district" || !reported.length || reported.some((entry) => entry.title.split(" / ")[0] === table.title.split(" / ")[0])))
       .map((table) => ({ ...table, data: table.rows.map(() => table.cols.map(() => "Not reported")), note: "Department information is unavailable for this form." })),
@@ -32,6 +33,7 @@ export async function LocationFactsheet({ path, levelSlug, view = "rural" }: { p
   return <Factsheet level={{ ...level, views: undefined, tables }} title={title} view={view} dataPath={path}
     crumbs={[{ label: "Uttar Pradesh", href: "/" }, ...(!isDistrict && district ? [{ label: district, href: `${apiDistrictPath(district)}?view=${view}` }] : [])]}>
     {error && <RealtimeApiNotice error={error} />}
+    {demo && <p role="status" className="rounded-2xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950">Demo data: illustrative values for layout testing only. They are not reported figures. <Link prefetch={false} href="?" className="font-semibold underline">Exit demo</Link></p>}
     {data?.entity && <p className="break-all text-xs text-amber-900">Department Record ID: {data.entity.entityId} · {ENTITY_DOMAINS[data.entity.entityType].label}</p>}
     {data?.source && <p className="max-w-3xl break-words text-xs leading-relaxed text-amber-900">{data.source}</p>}
     {!!data?.warnings.length && <details className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-950">

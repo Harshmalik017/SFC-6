@@ -31,13 +31,13 @@ export function FactsheetPdfButton({ label = "Generate Factsheet", ...props }: F
     setGenerating(true);
     setError("");
     try {
-      const [{ createFactsheetPdf }, fonts] = await Promise.all([
-        import("@/features/factsheets/pdf/factsheet-pdf"), pdfFonts(),
+      const [{ createSummaryPdf }, fonts] = await Promise.all([
+        import("@/features/factsheets/pdf/summary-pdf"), pdfFonts(),
       ]);
       // Give the modal a painted frame even when the module and fonts are cached.
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (!button.current?.isConnected) return;
-      const doc = createFactsheetPdf({ ...props, fonts });
+      const doc = createSummaryPdf({ ...props, fonts });
       const url = URL.createObjectURL(doc.output("blob"));
       const anchor = document.createElement("a");
       anchor.href = url;

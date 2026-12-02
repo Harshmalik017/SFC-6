@@ -3,6 +3,7 @@ import { isPrapatraEntityType } from "@/lib/api/prapatra-types";
 import { fetchPrapatraPage, PrapatraApiError } from "@/lib/api/prapatra-client";
 import { parsePrapatraQuery } from "@/lib/api/query";
 import { errorResponse } from "@/lib/api/http";
+import { bundledForm } from "@/features/factsheets/form-fallback";
 
 export const dynamic = "force-dynamic";
 export async function GET(request: Request, { params }: { params: Promise<{ entityType: string }> }) {
@@ -27,6 +28,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ enti
       })),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    // Field definitions are static; keep the form browser usable when the live API is unavailable.
+    try {
+      const { entityType } = await params;
+      const number = Number(new URL(request.url).searchParams.get("forms"));
+      const form = isPrapatraEntityType(entityType) && Number.isInteger(number) ? await bundledForm(entityType, number) : undefined;
+      if (form) return NextResponse.json({ bundled: true, form }, { headers: { "Cache-Control": "private, no-store" } });
+      if (isPrapatraEntityType(entityType) && error instanceof PrapatraApiError && error.status >= 500) return errorResponse(new PrapatraApiError(503, "FORM_UNAVAILABLE", "The live department API is unavailable and this form is not in the bundled layouts. Try another form or retry later."), "form-definition");
+    } catch { /* fall through to the original error */ }
     return errorResponse(error, "form-definition");
   }
 }

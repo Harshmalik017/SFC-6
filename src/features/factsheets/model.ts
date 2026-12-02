@@ -1,8 +1,10 @@
 import { numericValue } from "@/lib/domain/numbers";
 import { FACTSHEET_YEARS } from "@/lib/domain/years";
 import { canonicalEntityId } from "../../lib/domain/entity-domain";
-export type Cat = "Demography & Profile" | "Revenue & Receipts" | "Expenditure & Utilisation" | "Grants (SFC / CFC)" | "Government Schemes" | "Infrastructure & Services" | "Human Resources" | "Liabilities & Assets" | "Audit & Governance";
-export const CATS: Cat[] = ["Demography & Profile", "Revenue & Receipts", "Expenditure & Utilisation", "Grants (SFC / CFC)", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities & Assets", "Audit & Governance"];
+export { FACTSHEET_YEARS };
+export type Cat = "Demography & Profile" | "Revenue & Receipts" | "Expenditure & Utilisation" | "Key Percentages" | "Grants (SFC / CFC)" | "Government Schemes" | "Infrastructure & Services" | "Human Resources" | "Liabilities & Assets" | "Liabilities" | "Assets" | "Dues" | "Audit & Governance";
+// Forms still classed as "Infrastructure & Services" are kept for full-form exports; no factsheet selects them.
+export const CATS: Cat[] = ["Demography & Profile", "Revenue & Receipts", "Expenditure & Utilisation", "Key Percentages", "Grants (SFC / CFC)", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities & Assets", "Liabilities", "Assets", "Dues", "Audit & Governance"];
 export type Row = string | [string, string, string?, string?];
 export const nr = (r: Row) => (typeof r === "string" ? { l: r, u: undefined, n: undefined, d: undefined } : { l: r[0], u: r[1], n: r[2], d: r[3] });
 export function formatFactValue(value: string, unit: string) {
@@ -13,13 +15,13 @@ export function formatFactValue(value: string, unit: string) {
 }
 export type Tbl = { id: string; title: string; cat: Cat; src: string; sourceLabel?: string; showDataStatus?: boolean; unit: string; cols: string[]; columnKeys?: string[]; rows: Row[]; data?: string[][]; contexts?: string[]; note?: string };
 export type View = "rural" | "urban";
-export type Theme = { hero: string; pill: string; accent: string; heading: string; card: string; glow: string };
+export type Theme = { hero: string; pill: string; accent: string; heading: string; card: string; glow: string; colors?: string[] };
+const STATE_THEME: Theme = { hero: "from-orange-600 via-orange-500 to-amber-400", pill: "bg-orange-100 text-orange-950 ring-orange-200", accent: "text-yellow-200", heading: "text-orange-800", card: "from-amber-300/25 via-orange-100/55 to-[#fffaf0]", glow: "shadow-orange-500/15", colors: ["#c2410c", "#d97706", "#0f766e", "#7c3aed", "#be123c", "#0369a1"] };
+const DISTRICT_THEME: Theme = { hero: "from-rose-700 via-red-600 to-orange-500", pill: "bg-rose-100 text-rose-950 ring-rose-200", accent: "text-rose-200", heading: "text-rose-800", card: "from-rose-200/25 via-orange-100/45 to-[#fffaf0]", glow: "shadow-rose-500/15", colors: ["#be123c", "#ea580c", "#0f766e", "#7c3aed", "#ca8a04", "#0369a1"] };
+const BLOCK_THEME: Theme = { hero: "from-emerald-700 via-green-600 to-lime-500", pill: "bg-emerald-100 text-emerald-950 ring-emerald-200", accent: "text-lime-200", heading: "text-emerald-800", card: "from-lime-200/30 via-amber-100/45 to-[#fffaf0]", glow: "shadow-emerald-500/15", colors: ["#047857", "#65a30d", "#d97706", "#0369a1", "#be123c", "#7c3aed"] };
+const GP_THEME: Theme = { hero: "from-sky-700 via-cyan-600 to-teal-500", pill: "bg-sky-100 text-sky-950 ring-sky-200", accent: "text-cyan-200", heading: "text-sky-800", card: "from-sky-200/25 via-cyan-100/45 to-[#fffaf0]", glow: "shadow-sky-500/15", colors: ["#0369a1", "#0d9488", "#d97706", "#7c3aed", "#be123c", "#65a30d"] };
+const URBAN_THEME: Theme = { hero: "from-violet-700 via-purple-600 to-fuchsia-500", pill: "bg-violet-100 text-violet-950 ring-violet-200", accent: "text-fuchsia-200", heading: "text-violet-800", card: "from-violet-200/25 via-fuchsia-100/45 to-[#fffaf0]", glow: "shadow-violet-500/15", colors: ["#6d28d9", "#c026d3", "#0f766e", "#d97706", "#be123c", "#0369a1"] };
 export type Level = { slug: string; label: string; icon: string; blurb: string; tables: Tbl[]; views?: Record<View, { tables: Tbl[] }>; theme?: Theme };
-const STATE_THEME: Theme = { hero: "from-orange-600 via-orange-500 to-amber-400", pill: "bg-orange-100 text-orange-950 ring-orange-200", accent: "text-yellow-200", heading: "text-orange-800", card: "from-amber-300/25 via-orange-100/55 to-[#fffaf0]", glow: "shadow-orange-500/15" };
-const DISTRICT_THEME: Theme = { hero: "from-rose-700 via-red-600 to-orange-500", pill: "bg-rose-100 text-rose-950 ring-rose-200", accent: "text-rose-200", heading: "text-rose-800", card: "from-rose-200/25 via-orange-100/45 to-[#fffaf0]", glow: "shadow-rose-500/15" };
-const BLOCK_THEME: Theme = { hero: "from-emerald-700 via-green-600 to-lime-500", pill: "bg-emerald-100 text-emerald-950 ring-emerald-200", accent: "text-lime-200", heading: "text-emerald-800", card: "from-lime-200/30 via-amber-100/45 to-[#fffaf0]", glow: "shadow-emerald-500/15" };
-const GP_THEME: Theme = { hero: "from-sky-700 via-cyan-600 to-teal-500", pill: "bg-sky-100 text-sky-950 ring-sky-200", accent: "text-cyan-200", heading: "text-sky-800", card: "from-sky-200/25 via-cyan-100/45 to-[#fffaf0]", glow: "shadow-sky-500/15" };
-const URBAN_THEME: Theme = { hero: "from-violet-700 via-purple-600 to-fuchsia-500", pill: "bg-violet-100 text-violet-950 ring-violet-200", accent: "text-fuchsia-200", heading: "text-violet-800", card: "from-violet-200/25 via-fuchsia-100/45 to-[#fffaf0]", glow: "shadow-violet-500/15" };
 export const resolve = (level: Level, view: View) => level.views ? level.views[view] : { tables: level.tables };
 const Y = FACTSHEET_YEARS, LK = "₹ lakh", CNT = "Number";
 const p = (l: string, n: string, d: string): Row => [l, "%", n, d];

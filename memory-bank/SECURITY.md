@@ -6,7 +6,7 @@
 - Enforce page timeouts, aggregate budgets, cursor-loop protection, bounded caches and explicit cancellation/errors.
 - Cache partitioning includes a nonlogged token hash. Responses use private/no-store browser headers.
 - Public portal access is unchanged. Department read permission does not automatically authorize public publication of every field; confirm audience/data publication policy before expanding exposure.
-- React renders API text as text. CSV/Excel exports quote/escape values and neutralize formula-like text without altering real negative numbers. JSON retains raw selected values.
+- React renders API text as text. JSON download retains raw selected values; CSV/Excel exports were removed.
 - PDF engines/fonts load only for export; preserve local font licensing.
 - No local business-data fallback, silent guessed parent, fake zero total or inferred approved revision.
 

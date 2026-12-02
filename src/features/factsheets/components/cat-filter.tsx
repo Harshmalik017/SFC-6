@@ -1,22 +1,16 @@
 "use client";
 import { useState } from "react";
-import { BadgeIndianRupee, Construction, Filter, Landmark, Layers, Scale, ShieldCheck, UserCog, Users, Wallet } from "lucide-react";
+import { Filter, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Theme } from "@/features/factsheets/model";
 import { ThemedSelect } from "@/components/ui/themed-select";
-const CI: Record<string, typeof Users> = { "Demography & Profile": Users, "Revenue & Receipts": BadgeIndianRupee, "Expenditure & Utilisation": Wallet, "Grants (SFC / CFC)": Landmark, "Government Schemes": Layers, "Infrastructure & Services": Construction, "Human Resources": UserCog, "Liabilities & Assets": Scale, "Audit & Governance": ShieldCheck };
-const categoryLabels: Record<string, string> = {
-  "Demography & Profile": "Population and basic details",
-  "Revenue & Receipts": "Income and funds received",
-  "Expenditure & Utilisation": "Spending and use of funds",
-  "Grants (SFC / CFC)": "State and Central Finance Commission grants",
-  "Government Schemes": "Government schemes",
-  "Infrastructure & Services": "Infrastructure and services",
-  "Human Resources": "Staff and administration",
-  "Liabilities & Assets": "Outstanding payments and assets",
-  "Audit & Governance": "Audit and accountability",
-};
-export function CatFilter({ sections, theme, actions }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme; actions?: React.ReactNode }) {
+import type { Tbl } from "../model";
+import type { Counts } from "@/lib/domain/numbers";
+import { FactsheetSummary } from "./factsheet-summary";
+import { CATEGORY_ICONS, CATEGORY_LABELS } from "./category-meta";
+const CI: Record<string, typeof Layers> = CATEGORY_ICONS;
+const categoryLabels: Record<string, string> = CATEGORY_LABELS;
+export function CatFilter({ sections, theme, actions, tables, counts, title }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme; actions?: React.ReactNode; tables?: Tbl[]; counts?: Counts; title?: string }) {
   const [sel, setSel] = useState("All");
   const options = [{ slug: "All", name: "All sections" }, ...sections.map((section) => ({ slug: section.cat, name: categoryLabels[section.cat] ?? section.cat }))];
   return (
@@ -28,7 +22,11 @@ export function CatFilter({ sections, theme, actions }: { sections: { cat: strin
         </div>
         {actions && <div className="shrink-0 self-end">{actions}</div>}
       </div>
-      {sections.filter((s) => sel === "All" || s.cat === sel).map((s) => { const I = CI[s.cat] ?? Layers; return <section key={s.cat} className="space-y-4"><h2 className="flex items-center gap-2 border-b pb-2 text-lg font-semibold text-amber-950"><I className={cn("h-5 w-5 shrink-0", theme.heading)} />{categoryLabels[s.cat] ?? s.cat}</h2>{s.node}</section>; })}
+      {tables && <FactsheetSummary tables={tables} counts={counts} theme={theme} category={sel} title={title} />}
+      {!tables && <div className="min-w-0 rounded-2xl border border-amber-200 bg-white/40 p-3 sm:p-5">
+      <h2 className="text-base font-semibold text-amber-950">Indicator values and reporting years</h2>
+      <div className="mt-4 space-y-5">{sections.filter((s) => sel === "All" || s.cat === sel).map((s) => { const I = CI[s.cat] ?? Layers; return <section key={s.cat} className="space-y-4"><h2 className="flex items-center gap-2 border-b pb-2 text-lg font-semibold text-amber-950"><I className={cn("h-5 w-5 shrink-0", theme.heading)} />{categoryLabels[s.cat] ?? s.cat}</h2>{s.node}</section>; })}</div>
+      </div>}
     </div>
   );
 }

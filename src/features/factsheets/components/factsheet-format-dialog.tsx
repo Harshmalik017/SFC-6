@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { RealtimeApiNotice } from "@/components/shared/realtime-api-notice";
@@ -9,14 +9,17 @@ import { CatFilter } from "./cat-filter";
 import { factsheetSections } from "./sections";
 import { FactsheetPdfButton } from "./factsheet-pdf-button";
 import { getLevel, type Tbl } from "../model";
+import { demoTables } from "../demo";
 import type { FactsheetFormat } from "../formats";
 
 export function FactsheetFormatDialog({ format, onClose }: { format: FactsheetFormat; onClose: () => void }) {
   const [tables, setTables] = useState<Tbl[]>();
+  const [demo, setDemo] = useState(true);
   const [error, setError] = useState<ApiFailure>();
   const [attempt, setAttempt] = useState(0);
   const level = getLevel(format.levelSlug)!;
   const theme = level.theme!;
+  const shown = useMemo(() => tables && (demo ? demoTables(tables) : tables), [tables, demo]);
   useEffect(() => {
     const controller = new AbortController();
     setError(undefined);
@@ -41,6 +44,9 @@ export function FactsheetFormatDialog({ format, onClose }: { format: FactsheetFo
   return <Dialog title={format.title} loading={loading} heading={<Badge className={theme.pill}>{format.view === "urban" ? "Urban" : "Rural"}</Badge>} headerClass={theme.card} closeLabel="Close factsheet format" onClose={onClose}>
     {error && <RealtimeApiNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />}
     {loading && <LoadingIndicator message="Loading factsheet format..." />}
-    {tables && <CatFilter sections={factsheetSections(tables, theme)} theme={theme} actions={<FactsheetPdfButton title={`${format.documentTitle} (Format)`} levelLabel={level.label} levelSlug={level.slug} view={format.view} tables={tables} counts={{}} label="Generate PDF" />} />}
+    {shown && <>
+      <label className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-amber-200 bg-white/70 px-3 py-1.5 text-xs font-semibold text-amber-950"><input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} className="h-4 w-4 accent-orange-600" />Fill with demo data (illustrative, for layout testing)</label>
+      <CatFilter key={String(demo)} tables={shown} sections={factsheetSections(shown, theme)} theme={theme} actions={<FactsheetPdfButton title={`${format.documentTitle} (Format)`} levelLabel={level.label} levelSlug={level.slug} view={format.view} tables={shown} counts={{}} label="Generate PDF" />} />
+    </>}
   </Dialog>;
 }

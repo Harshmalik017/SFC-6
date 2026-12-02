@@ -38,7 +38,7 @@ export function Factsheet({ level, title, crumbs, view = "rural", counts = {}, h
         </div>
       </div>}
       {children}
-      <CatFilter key={`${dataPath ?? level.slug}-${view}`} sections={sections} theme={palette} actions={<FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={counts} />} />
+      <CatFilter key={`${dataPath ?? level.slug}-${view}`} title={title} tables={tables} counts={counts} sections={sections} theme={palette} actions={<FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={counts} />} />
     </div>
   );
 }

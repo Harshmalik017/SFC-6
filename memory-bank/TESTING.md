@@ -22,7 +22,9 @@ To avoid a running server's `.next`, set `NEXT_BUILD_DIR=.next-check` for a coor
 - All 49 contract form shapes, selected indicators, seven formats and bilingual PDF rendering.
 - PDF source/calculation cards, wide-column panels, portrait bounds, headers/footers, font coverage and Indic shaping.
 - Server-rendered route loading visibility, accessible circular status and cancellable versus non-cancellable dialog actions.
-- CSV quoting/Unicode/formula neutralization; JSON fidelity; existing Excel-compatible export.
+- Summary metric/series parity; extra years and row-context years; grouped dimensions and snapshots; zero/missing/coverage parsing; all seven blank/populated summary PDFs with Hind fonts and a strict four-page cap.
+- Explicit State scan pagination, raw precision, paired ratios, duplicates, incompatible schemas, failed later pages and unclassified bodies. Existing selected-scope pagination guards remain unchanged.
+- JSON fidelity of selected report values.
 
 ## Browser checks
 Home; every factsheet hierarchy; Rural/Urban District; Reports; seven format dialogs; information note; legacy redirects. Check 320/375/768/1024/1440 widths, long bilingual labels, zoom, keyboard select/menu/dialog behavior, focus return and table scrolling.

@@ -144,7 +144,7 @@ test("unavailable-data format export contains forms but never the website API er
     const level = await loadLevel("nagar-nikay", "urban");
     const { drawn } = capturePdf({ title: "Example", levelLabel: level.label, levelSlug: level.slug, tables: level.tables, counts: {} });
     const strings = drawn.map((item) => item.text).join("\n");
-    assert.match(strings, /Form 19/);
+    assert.match(strings, /Form 11/);
     assert.ok(drawn.some((item) => item.text === "-"));
     assert.match(strings, /Nagar Nikay \(Form 1\)/);
     assert.match(strings.replace(/\s+/g, " "), /information is unavailable for that period/);

@@ -6,67 +6,41 @@ import { Downloads } from "@/components/shared/downloads";
 import {
   displayValue,
   displaySummaryValue,
-  exportValue,
-  headerColumns,
   headerGroups,
   localized,
+  tableBlocks,
   UNIT_LABELS,
 } from "@/lib/domain/prapatra-view";
+import type { FormTableBlock } from "@/lib/domain/prapatra-view";
 import type { PrapatraForm, PrapatraLanguage } from "@/lib/api/prapatra-types";
 import { cn } from "@/lib/utils";
 
-export function PrapatraFormTable({
+const SHAPE_CAPTIONS = {
+  single: ["एकल प्रविष्टियाँ", "Single entries"],
+  yearly: ["वर्षवार प्रविष्टियाँ", "Year-wise entries"],
+  split: ["वर्गवार प्रविष्टियाँ", "Category-wise entries"],
+} as const;
+
+function BlockTable({
+  block,
   form,
-  language = "both",
-  entityId,
-  showDownloads = true,
-  mode = "reported",
+  language,
+  showValues,
+  caption,
 }: {
+  block: FormTableBlock;
   form: PrapatraForm;
-  language?: PrapatraLanguage;
-  entityId: string;
-  showDownloads?: boolean;
-  mode?: "reported" | "schema";
+  language: PrapatraLanguage;
+  showValues: boolean;
+  caption?: string;
 }) {
-  const showValues = mode === "reported";
-  const columns = headerColumns(form, language);
+  const { columns } = block;
   const groups = headerGroups(columns);
   const hasGroupedColumns = columns.some((column) => column.grouped);
-  const head = [
-    localized("मद", "Item", language),
-    ...columns.map((column) => column.label),
-    language === "both" ? "Unit" : localized("इकाई", "Unit", language),
-  ];
-  const body = form.items.map((item) => [
-    [item.head, item.subHead, localized(item.labelHi, item.label, language)]
-      .filter(Boolean)
-      .join(" · "),
-    ...columns.map((column) => showValues ? exportValue(item, column.key) : ""),
-    UNIT_LABELS[item.unit ?? form.unit],
-  ]);
   return (
-    <Card>
-      <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">Form {form.formNo}</Badge>
-            <Badge variant="outline">{UNIT_LABELS[form.unit]}</Badge>
-          </div>
-          <CardTitle>{localized(form.titleHi, form.title, language)}</CardTitle>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {showDownloads && showValues && (
-            <Downloads
-              base={`${entityId}-form-${form.formNo}-${language}`}
-              head={head}
-              body={body}
-              json={{ entityId, form }}
-            />
-          )}
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div tabIndex={0} role="region" aria-label={`Form ${form.formNo} table, scroll horizontally if needed`} className="overflow-x-auto rounded-2xl border border-amber-200/80 bg-[#fffdf8] focus-visible:ring-2 focus-visible:ring-orange-500">
+    <div className="space-y-2">
+      {caption && <h3 className="text-xs font-bold uppercase tracking-wide text-orange-800">{caption}</h3>}
+        <div tabIndex={0} role="region" aria-label={`Form ${form.formNo} ${caption ?? "table"}, scroll horizontally if needed`} className="overflow-x-auto rounded-2xl border border-amber-200/80 bg-[#fffdf8] focus-visible:ring-2 focus-visible:ring-orange-500">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead className="bg-gradient-to-r from-orange-600 to-amber-500 text-white">
               {hasGroupedColumns && (
@@ -128,7 +102,19 @@ export function PrapatraFormTable({
               </tr>
             </thead>
             <tbody>
-              {form.items.map((item, rowIndex) => (
+              {block.rows.map((row, position) => {
+                if (row.kind !== "item") {
+                  const isHead = row.kind === "head";
+                  return (
+                    <tr key={`${row.kind}-${position}`} className={cn("border-b border-amber-200/80", isHead ? "bg-amber-100" : "bg-amber-50/80")}>
+                      <th scope="colgroup" colSpan={columns.length + 2} className={cn("px-3 py-2 text-left", isHead ? "text-sm font-bold text-amber-950" : "pl-6 text-xs font-semibold text-amber-900/80")}>
+                        {row.text}
+                      </th>
+                    </tr>
+                  );
+                }
+                const { item, index: rowIndex, nested, serial } = row;
+                return (
                 <tr
                   key={`${item.head}-${item.subHead}-${item.labelHi}-${rowIndex}`}
                   className={cn(
@@ -136,10 +122,8 @@ export function PrapatraFormTable({
                     item.isTotal && "bg-orange-100/70 font-semibold",
                   )}
                 >
-                  <td className="min-w-[300px] border-r border-amber-100/80 px-3 py-2 align-top text-amber-950">
-                    {item.head && <div className="text-xs text-amber-900/55">{item.head}</div>}
-                    {item.subHead && <div className="text-xs font-medium text-amber-900/75">{item.subHead}</div>}
-                    <div>{localized(item.labelHi, item.label, language)}</div>
+                  <td className={cn("min-w-[300px] border-r border-amber-100/80 px-3 py-2 align-top text-amber-950", nested && "pl-8")}>
+                    <div>{serial && <span className="mr-1 text-amber-900/60">{serial}</span>}{localized(item.labelHi, item.label, language)}</div>
                     {item.description && (
                       <div className="mt-1 text-xs text-amber-900/60">{item.description}</div>
                     )}
@@ -164,10 +148,60 @@ export function PrapatraFormTable({
                     {UNIT_LABELS[item.unit ?? form.unit]}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+    </div>
+  );
+}
+
+export function PrapatraFormTable({
+  form,
+  language = "both",
+  entityId,
+  showDownloads = true,
+  mode = "reported",
+}: {
+  form: PrapatraForm;
+  language?: PrapatraLanguage;
+  entityId: string;
+  showDownloads?: boolean;
+  mode?: "reported" | "schema";
+}) {
+  const showValues = mode === "reported";
+  const blocks = tableBlocks(form, language);
+  return (
+    <Card>
+      <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">Form {form.formNo}</Badge>
+            <Badge variant="outline">{UNIT_LABELS[form.unit]}</Badge>
+          </div>
+          <CardTitle>{localized(form.titleHi, form.title, language)}</CardTitle>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {showDownloads && showValues && (
+            <Downloads
+              base={`${entityId}-form-${form.formNo}-${language}`}
+              json={{ entityId, form }}
+            />
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {blocks.map((block, position) => (
+          <BlockTable
+            key={position}
+            block={block}
+            form={form}
+            language={language}
+            showValues={showValues}
+            caption={blocks.length > 1 ? localized(SHAPE_CAPTIONS[block.shape][0], SHAPE_CAPTIONS[block.shape][1], language) : undefined}
+          />
+        ))}
         {showValues && form.note && <p className="mt-3 text-xs text-amber-900/65">{form.note}</p>}
         {(form.total || form.check) && (
           <div className="mt-3 grid gap-2 lg:grid-cols-2">

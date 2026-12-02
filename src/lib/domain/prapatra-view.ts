@@ -74,10 +74,6 @@ export function displaySummaryValue(value: PrapatraValue) {
   return value;
 }
 
-export function exportValue(item: PrapatraItem, columnKey: string) {
-  return displayValue(item, columnKey).display;
-}
-
 export type HeaderColumn = {
   column?: PrapatraColumn;
   key: string;
@@ -86,11 +82,25 @@ export type HeaderColumn = {
   grouped: boolean;
 };
 
+const KEY_LABELS: Record<string, [string, string]> = {
+  value: ["सूचना", "Information"],
+  male: ["पुरुष", "Male"],
+  female: ["महिला", "Female"],
+  total: ["योग", "Total"],
+  mar2021: ["31 मार्च 2021", "31 Mar 2021"],
+  mar2025: ["31 मार्च 2025", "31 Mar 2025"],
+};
+
+function keyLabel(key: string, language: PrapatraLanguage) {
+  const known = KEY_LABELS[key];
+  return known ? localized(known[0], known[1], language) : key;
+}
+
 export function headerColumns(form: PrapatraForm, language: PrapatraLanguage) {
   const declared = form.columns.map<HeaderColumn>((column) => ({
     column,
     key: column.key,
-    label: localized(column.labelHi ?? "", column.label || column.key, language),
+    label: localized(column.labelHi || KEY_LABELS[column.key]?.[0] || "", column.label || KEY_LABELS[column.key]?.[1] || column.key, language),
     group: column.group,
     grouped: Boolean(column.group),
   }));
@@ -107,7 +117,7 @@ export function headerColumns(form: PrapatraForm, language: PrapatraLanguage) {
     })
     .map<HeaderColumn>((key) => ({
       key,
-      label: key,
+      label: keyLabel(key, language),
       grouped: false,
     }));
   return [...declared, ...undeclared];
@@ -135,4 +145,113 @@ export function headerGroups(columns: HeaderColumn[]) {
     }
   }
   return groups;
+}
+
+export type FormSectionRow =
+  | { kind: "head" | "subHead"; text: string }
+  | { kind: "item"; item: PrapatraItem; index: number; nested: boolean; serial?: string };
+
+// Sub-heads such as "(i)", "3(ii)" or "1.(?)" only number a row; they are not sections.
+const SERIAL = /^(?:[\s.]|\(?(?:\d+|[ivx]+|[कखगघ])\)?)+$/i;
+
+// Turns the flat printed rows into section / sub-section headings followed by their rows.
+// A heading that carries its own value is a single row, so it is not repeated as a section.
+export function sectionRows(items: PrapatraItem[]): FormSectionRow[] {
+  const rows: FormSectionRow[] = [];
+  const runEnd = (from: number, same: (item: PrapatraItem) => boolean) => {
+    let end = from;
+    while (end < items.length && same(items[end])) end += 1;
+    return end;
+  };
+  let head: string | undefined;
+  let subHead: string | null | undefined;
+  items.forEach((item, index) => {
+    if (item.head !== head) {
+      head = item.head;
+      subHead = undefined;
+      const own = runEnd(index, (entry) => entry.head === head) === index + 1 && !item.subHead && item.labelHi === head;
+      if (head && !own) rows.push({ kind: "head", text: head });
+    }
+    const sub = item.subHead ?? null;
+    const serial = sub && SERIAL.test(sub) ? sub : undefined;
+    if (!serial && sub !== subHead) {
+      subHead = sub;
+      const end = runEnd(index, (entry) => entry.head === head && (entry.subHead ?? null) === sub);
+      const repeatsRow = end === index + 1 && item.labelHi === sub;
+      if (sub && sub !== head && !repeatsRow) rows.push({ kind: "subHead", text: sub });
+    }
+    rows.push({ kind: "item", item, index, nested: Boolean(sub) && !serial, serial });
+  });
+  return rows;
+}
+
+export type FormTableBlock = {
+  columns: HeaderColumn[];
+  rows: FormSectionRow[];
+  shape: "single" | "yearly" | "split";
+};
+
+const YEAR_KEY = /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}|mar\d{4})/;
+const YEAR_SUFFIX = /^(.*?)[\s–—-]*(\d{4}-\d{2})$/;
+
+// Rows printed once per year ("Total loan amount – 2020-21", "Audit completed – 2021-22") become one row with a column per year.
+export function pivotYearRows(items: PrapatraItem[]): PrapatraItem[] {
+  const single = (item: PrapatraItem) => Object.keys(item.values ?? {}).join() === "value" && YEAR_SUFFIX.test(item.label ?? "");
+  const group = (item: PrapatraItem) => `${item.head}|${item.subHead ?? ""}|${YEAR_SUFFIX.exec(item.label ?? "")?.[1].trim()}`;
+  const counts = new Map<string, Set<string>>();
+  for (const item of items) if (single(item)) counts.set(group(item), (counts.get(group(item)) ?? new Set()).add(YEAR_SUFFIX.exec(item.label!)![2]));
+  const pivoted = new Map<string, PrapatraItem>();
+  const result: PrapatraItem[] = [];
+  for (const item of items) {
+    if (!single(item) || (counts.get(group(item))?.size ?? 0) < 2) { result.push(item); continue; }
+    const [, base, year] = YEAR_SUFFIX.exec(item.label!)!;
+    const key = group(item);
+    let row = pivoted.get(key);
+    if (!row) {
+      const hiBase = YEAR_SUFFIX.exec(item.labelHi)?.[1].trim();
+      row = { ...item, label: base.trim(), labelHi: hiBase || item.subHead || base.trim(), values: {} };
+      pivoted.set(key, row);
+      result.push(row);
+    }
+    row.values![year] = item.values!.value;
+  }
+  return result;
+}
+
+// Rows of one prapatra can carry different input shapes (single values, male/female/total, year columns).
+// Rows with the same value keys share one table (in printed order), so each table only shows its own columns.
+export function tableBlocks(form: PrapatraForm, language: PrapatraLanguage): FormTableBlock[] {
+  const items = pivotYearRows(form.items);
+  const columns = headerColumns({ ...form, items }, language);
+  const signatures = items.map((item) => (item.values ? Object.keys(item.values).sort().join("|") : undefined));
+  let carried: string | undefined;
+  const filled = signatures.map((signature) => (carried = signature ?? carried));
+  const first = filled.find((signature) => signature !== undefined);
+  const resolved = filled.map((signature) => signature ?? first);
+  if (first === undefined) return [{ columns, rows: sectionRows(items), shape: "split" }];
+  const groups = new Map<string, PrapatraItem[]>();
+  items.forEach((item, index) => {
+    const signature = resolved[index] as string;
+    groups.set(signature, [...(groups.get(signature) ?? []), item]);
+  });
+  const blocks: FormTableBlock[] = [];
+  for (const [signature, items] of groups) {
+    const keys = new Set(signature.split("|").filter(Boolean));
+    const own = columns.filter((column) => keys.has(column.key));
+    const shown = own.length ? own : columns;
+    blocks.push({
+      columns: shown,
+      rows: sectionRows(items),
+      shape: shown.length === 1 ? "single" : shown.some((column) => column.grouped || YEAR_KEY.test(column.key)) ? "yearly" : "split",
+    });
+  }
+  return blocks;
+}
+
+export function hasReportedValues(form: PrapatraForm) {
+  return form.items.some(
+    (item) =>
+      item.values &&
+      Object.values(item.values).some((value) => value !== null && value !== undefined),
+  );
 }

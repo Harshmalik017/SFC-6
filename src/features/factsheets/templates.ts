@@ -1,8 +1,13 @@
 import "server-only";
 import { getLevel, resolve, type Level, type Tbl, type View } from "./model";
 import type { FactsheetFormat } from "./formats";
+import { districtTemplates, factsheetTemplates } from "./indicators";
+import schemas from "./form-schemas.json";
+import type { PrapatraForm } from "@/lib/api/prapatra-types";
 
-// Retained blank layout contracts preserve PDF parity until a versioned schema API is supplied.
+const formsOf = (id: string) => (schemas as unknown as { id: string; forms: PrapatraForm[] }[]).find((entry) => entry.id === id)?.forms ?? [];
+
+// Blank layouts are generated from the bundled form schemas, so they always match the current factsheet rules.
 export async function loadLevel(slug: string, view: View): Promise<Level> {
   const level = getLevel(slug);
   if (!level) throw new Error(`Unknown factsheet level: ${slug}`);
@@ -11,11 +16,11 @@ export async function loadLevel(slug: string, view: View): Promise<Level> {
     : level.slug === "block" ? "kshetra-panchayat" : level.slug;
   let tables: Tbl[];
   switch (key) {
-    case "jila-panchayat": tables = (await import("./layouts/jila-panchayat")).default; break;
-    case "district-urban": tables = (await import("./layouts/district-urban")).default; break;
-    case "kshetra-panchayat": tables = (await import("./layouts/kshetra-panchayat")).default; break;
-    case "gram-panchayat": tables = (await import("./layouts/gram-panchayat")).default; break;
-    case "nagar-nikay": tables = (await import("./layouts/nagar-nikay")).default; break;
+    case "district-urban": tables = districtTemplates("urban", formsOf("nagar-nikay")); break;
+    case "jila-panchayat":
+    case "kshetra-panchayat":
+    case "gram-panchayat":
+    case "nagar-nikay": tables = factsheetTemplates(key, formsOf(key)); break;
     default: throw new Error(`Unknown factsheet layout: ${key}`);
   }
   return { ...level, views: undefined, tables };

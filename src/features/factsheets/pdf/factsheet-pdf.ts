@@ -4,8 +4,8 @@ import { CATS, formatFactValue, nr, type Cat, type Tbl, type View } from "../mod
 import type { Counts } from "@/lib/domain/numbers";
 import { installIndicText } from "./pdf-indic-text";
 
-type Color = [number, number, number];
-type Palette = { primary: Color; light: Color; text: Color };
+export type Color = [number, number, number];
+export type Palette = { primary: Color; light: Color; text: Color };
 export type FactsheetPdfOptions = {
   title: string;
   levelLabel: string;
@@ -16,7 +16,7 @@ export type FactsheetPdfOptions = {
   fonts?: { regular: string; bold: string };
 };
 
-const palettes: Record<string, Palette> = {
+export const palettes: Record<string, Palette> = {
   state: { primary: [234, 88, 12], light: [255, 247, 237], text: [124, 45, 18] },
   district: { primary: [190, 24, 54], light: [255, 241, 242], text: [136, 19, 55] },
   "jila-panchayat": { primary: [190, 24, 54], light: [255, 241, 242], text: [136, 19, 55] },
@@ -30,11 +30,15 @@ const categoryIcons: Record<Cat, Icon> = {
   "Demography & Profile": "people",
   "Revenue & Receipts": "revenue",
   "Expenditure & Utilisation": "wallet",
+  "Key Percentages": "scale",
   "Grants (SFC / CFC)": "building",
   "Government Schemes": "layers",
   "Infrastructure & Services": "tools",
   "Human Resources": "staff",
   "Liabilities & Assets": "scale",
+  Liabilities: "scale",
+  Assets: "building",
+  Dues: "revenue",
   "Audit & Governance": "shield",
 };
 
@@ -48,6 +52,9 @@ const text = (value: string) => value
   .replace(/✗/g, "No");
 
 // Draw vector icons directly so they remain sharp without web fonts or image requests.
+export function drawFactsheetIcon(doc: jsPDF, name: Icon, x: number, y: number, size: number, color: Color) {
+  icon(doc, name, x, y, size, color);
+}
 function icon(doc: jsPDF, name: Icon, x: number, y: number, size: number, color: Color) {
   doc.setDrawColor(...color);
   doc.setLineWidth(0.35);
@@ -120,6 +127,10 @@ function icon(doc: jsPDF, name: Icon, x: number, y: number, size: number, color:
       line(0.12, 0.65, 0.88, 0.65); line(0.5, 0.65, 0.5, 0.95);
       break;
   }
+}
+
+export function drawFactsheetCategoryIcon(doc: jsPDF, category: Cat, x: number, y: number, size: number, color: Color) {
+  icon(doc, categoryIcons[category], x, y, size, color);
 }
 
 export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables, counts, fonts }: FactsheetPdfOptions) {

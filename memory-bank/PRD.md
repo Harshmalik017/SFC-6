@@ -6,7 +6,7 @@ Read-only location-wise factsheets and department Prapatra reports for Uttar Pra
 ## Supported workflows
 - Home: Rural/Urban explorer and district map.
 - State, District, Zila Panchayat, Block/Kshetra Panchayat, Gram Panchayat and Nagar Nikay factsheets.
-- Reports: API form/indicator inspection, selected submission browsing, filters, language selection, cursor pagination and CSV/Excel/JSON exports.
+- Reports: API form/indicator inspection, selected submission browsing, filters, language selection, cursor pagination and JSON export (CSV/Excel removed).
 - Seven blank factsheet formats and A4 portrait PDF generation.
 - Existing compatibility URLs, About, Geography and tier explanation pages.
 

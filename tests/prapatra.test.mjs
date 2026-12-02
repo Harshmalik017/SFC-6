@@ -6,7 +6,7 @@ import { root, loadTs } from "./helpers/load-ts.mjs";
 
 const { parsePrapatraResponse } = loadTs("src/lib/api/prapatra-types.ts");
 const { ENTITY_DOMAINS } = loadTs("src/lib/domain/entity-domain.ts");
-const { displayValue, headerColumns, headerGroups } = loadTs("src/lib/domain/prapatra-view.ts");
+const { displayValue, headerColumns, headerGroups, pivotYearRows, sectionRows, tableBlocks } = loadTs("src/lib/domain/prapatra-view.ts");
 const { analysePrapatraEntity } = loadTs("src/features/reports/quality.ts");
 
 const response = {
@@ -145,6 +145,43 @@ test("grouped headers keep API year columns together", () => {
   ]);
 });
 
+test("form rows are grouped under head and sub-head sections without losing any row", () => {
+  const item = (head, subHead, labelHi) => ({ head, subHead, labelHi, label: labelHi });
+  const rows = sectionRows([
+    item("A", "A1", "x"), item("A", "A1", "y"), item("A", "A2", "z"),
+    item("B", null, "B"),
+    item("C", null, "p"), item("C", null, "q"),
+  ]);
+  assert.deepEqual(rows.map((row) => row.kind === "item" ? row.item.labelHi : `${row.kind}:${row.text}`), [
+    "head:A", "subHead:A1", "x", "y", "subHead:A2", "z", "B", "head:C", "p", "q",
+  ]);
+
+  const schemas = JSON.parse(fs.readFileSync(path.join(root, "src/features/factsheets/form-schemas.json"), "utf8"));
+  const shapes = {};
+  for (const { id, forms } of schemas) for (const form of forms) {
+    const blocks = tableBlocks(form, "both");
+    shapes[`${id}:${form.formNo}`] = blocks.length;
+    assert.equal(blocks.flatMap((block) => block.rows).filter((row) => row.kind === "item").length, pivotYearRows(form.items).length);
+    for (const block of blocks) for (const row of block.rows) {
+      if (row.kind !== "item" || !row.item.values) continue;
+      const keys = Object.keys(row.item.values).sort();
+      assert.deepEqual(block.columns.map((column) => column.key).sort(), keys, `form ${form.formNo}`);
+    }
+  }
+  assert.deepEqual(Object.entries(shapes).filter(([, count]) => count > 1), [
+    ["gram-panchayat:1", 2], ["kshetra-panchayat:1", 3], ["jila-panchayat:1", 3], ["nagar-nikay:1", 4],
+  ]);
+  assert.deepEqual(tableBlocks(schemas[1].forms[0], "en").map((block) => block.columns.map((column) => column.label)), [
+    ["Female", "Male", "Total"], ["Information"], ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"],
+  ]);
+  const serialRows = sectionRows([
+    { head: "H", subHead: "(i)", labelHi: "a", label: "a" },
+    { head: "H", subHead: "(ii)(क)", labelHi: "b", label: "b" },
+    { head: "H", subHead: "(i) test", labelHi: "(i) test", label: "(i) test" },
+  ]);
+  assert.deepEqual(serialRows.map((row) => row.kind === "item" ? `item:${row.serial ?? ""}` : row.kind), ["head", "item:(i)", "item:(ii)(क)", "item:"]);
+});
+
 test("response parser rejects an unsupported entity type", () => {
   assert.throws(
     () => parsePrapatraResponse({ ...response, entityType: "urban-local-body" }),
@@ -188,8 +225,8 @@ test("missing forms remain explicitly unreported and summary-only columns are re
 test("factsheets include more key indicators and all five comparison years without sample values", () => {
   for (const category of catalog) {
     const tables = compactTables(category.id, bodyTables(body(category.id, "Example", category.forms)));
-    const indicators = tables.reduce((count, table) => count + table.rows.length, 0);
-    assert.ok(indicators > 20 && indicators <= 50);
+    const indicators = tables.filter((table) => !table.id.endsWith("-audit")).reduce((count, table) => count + table.rows.length, 0);
+    assert.ok(indicators > 20 && indicators <= 120);
     assert.ok(tables.every((table) => table.data.length === table.rows.length));
     const receiptsForm = category.id === "kshetra-panchayat" ? 2 : category.id === "nagar-nikay" ? 5 : 3;
     const receipts = tables.find((table) => table.id.endsWith(`-form-${receiptsForm}`));

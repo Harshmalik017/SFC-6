@@ -6,7 +6,6 @@ const { parsePrapatraQuery } = loadTs("src/lib/api/query.ts");
 const { loadFactsheet } = loadTs("src/features/factsheets/server.ts");
 const { fetchPrapatraPage } = loadTs("src/lib/api/prapatra-client.ts");
 const { fetchAllPrapatraData } = loadTs("src/lib/api/prapatra-client.ts");
-const { csvText } = loadTs("src/lib/domain/exports.ts");
 const { filtersFromQuery, queryFor } = loadTs("src/features/reports/filters.ts");
 const { parsePrapatraResponse } = loadTs("src/lib/api/prapatra-types.ts");
 const { apiConfig } = loadTs("src/lib/api/config.ts");
@@ -115,7 +114,7 @@ test("canonical factsheets use exactly the requested body without statewide disc
     assert.equal(requests.length, 1);
     assert.equal(requests[0].pathname, "/v1/prapatra-data/gram-panchayat");
     assert.equal(requests[0].searchParams.get("entityId"), "exact-id");
-    assert.equal(requests[0].searchParams.get("forms"), "1,3,4,5,6,7,8,9,10,11");
+    assert.equal(requests[0].searchParams.get("forms"), "1,3,4,5,10,11");
     id = "wrong-id";
     await assert.rejects(() => loadFactsheet("/factsheet/gram-panchayat/exact-id", "rural"), (error) => error.code === "INVALID_RESPONSE");
     globalThis.fetch = async () => new Response("{", { status: 200 });
@@ -126,14 +125,6 @@ test("canonical factsheets use exactly the requested body without statewide disc
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
   }
-});
-
-test("CSV preserves quotes, Unicode, zero and negative numbers without executing source formulas", () => {
-  const csv = csvText(["Indicator"], [['=HYPERLINK("x")'], ["वर्ष"], ["0"], ["-12.5"], ["line\nbreak"]]);
-  assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
-  assert.match(csv, /"वर्ष"/);
-  assert.match(csv, /"-12.5"/);
-  assert.match(csv, /"line\nbreak"/);
 });
 
 test("shared report links restore filters, cursor and timezone without losing false booleans", () => {

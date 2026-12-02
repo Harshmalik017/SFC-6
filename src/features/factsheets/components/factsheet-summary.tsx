@@ -1,0 +1,127 @@
+import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
+import { formatFactValue, type Tbl, type Theme } from "../model";
+import { buildSections, type Answer, type AnswerTable, type CardGroup, type CardModel, type YearTable } from "../summary-model";
+import type { Counts } from "@/lib/domain/numbers";
+import { CATEGORY_ICONS, CATEGORY_LABELS } from "./category-meta";
+import { DEFAULT_COLORS, Ring } from "./factsheet-visuals";
+import { FormViewButton } from "./form-view-button";
+import { formRefs } from "../form-refs";
+import { CardIcon } from "./card-icons";
+import { XlsDownloadButton } from "./xls-download-button";
+
+function NumberCard({ card, color, heading, title }: { card: CardModel; color: string; heading: string; title?: string }) {
+  return <article className={`clay-panel relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl p-4 ${card.total ? "ring-1 ring-orange-300/60" : ""}`}>
+    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: color, opacity: card.total ? 1 : 0.55 }} />
+    <div className="flex items-start justify-between gap-3">
+      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><CardIcon label={card.label} title={title} unit={card.unit} className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1 space-y-1">
+        <h4 className={`break-words text-xs font-semibold leading-snug ${heading}`}>{card.label}</h4>
+        <p className={`break-words font-bold leading-tight tabular-nums text-amber-950 ${card.text ? "text-lg" : "text-2xl"}`}>{formatFactValue(card.display, card.unit)}</p>
+        {(() => { const detail = [card.unit !== "%" && card.unit !== "Number" ? card.unit : "", card.period && !/^Information\b/i.test(card.period) ? card.period : ""].filter(Boolean).join(" · "); return detail ? <p className="break-words text-[11px] text-amber-900">{detail}</p> : null; })()}
+      </div>
+      {card.ring && <Ring pct={card.ring.pct} size={64} color={color} caption={card.ring.label} />}
+    </div>
+  </article>;
+}
+
+function CardSet({ group, colors, heading, offset }: { group: CardGroup; colors: string[]; heading: string; offset: number }) {
+  return <div className="min-w-0 space-y-2">
+    {group.title && <h3 className="break-words text-xs font-semibold text-amber-900">{group.title}</h3>}
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+      {group.cards.map((card, index) => <NumberCard key={card.id} card={card} color={colors[(offset + index) % colors.length]} heading={heading} title={group.title} />)}
+    </div>
+  </div>;
+}
+
+function Change({ up, text }: { up: boolean; text?: string }) {
+  const Arrow = up ? ArrowUp : ArrowDown;
+  return <span className={`ml-1.5 inline-flex items-center gap-0.5 text-[11px] font-semibold ${up ? "text-emerald-700" : "text-rose-700"}`}><Arrow aria-hidden="true" className="h-3 w-3" /><span className="sr-only">{up ? "Up" : "Down"}</span>{text}</span>;
+}
+
+function TotalYearCards({ table, heading, color }: { table: YearTable; heading: string; color: string }) {
+  const row = table.rows[0];
+  return <article className="min-w-0 space-y-2">
+    <div className="space-y-1.5"><h3 className="break-words text-base font-semibold leading-snug text-amber-950">{table.title}</h3><p className={`text-xs ${heading}`}>{row.label} · {table.unit}</p>
+      {table.includes && table.includes.length > 0 && <ul aria-label="Indicators included in this total" className="flex flex-wrap gap-1.5">{table.includes.map((name, index) => <li key={`${name}-${index}`} className="max-w-full break-words rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-950">{name}</li>)}</ul>}</div>
+    {table.reported ? <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {row.cells.map((cell) => <div key={cell.period} className="clay-panel relative min-w-0 overflow-hidden rounded-2xl p-4">
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
+        <p className={`text-xs font-semibold ${heading}`}>{cell.period}</p>
+        <p className="mt-1 break-words text-xl font-bold leading-tight tabular-nums text-amber-950">{formatFactValue(cell.display, table.unit)}</p>
+        <p className="mt-1 min-h-4 text-[11px]">{cell.change ? <Change {...cell.change} /> : <span className="text-amber-900/60">No change shown</span>}</p>
+      </div>)}
+    </div> : <p className="flex min-h-20 items-center justify-center rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900">No reported numeric values. Missing periods are not zero.</p>}
+    {table.source && <p className="text-xs leading-relaxed text-amber-900">{table.source}</p>}
+  </article>;
+}
+
+function YearTableView({ table, heading }: { table: YearTable; heading: string }) {
+  return <article className="clay-panel min-w-0 rounded-2xl p-4">
+    <h3 className={`break-words text-base font-semibold leading-snug text-amber-950`}>{table.title}</h3>
+    <p className={`mt-0.5 text-xs ${heading}`}>Year-on-year change shown beside each value · {table.unit}</p>
+    {table.reported ? <div role="region" aria-label={`${table.title} by year`} tabIndex={0} className="mt-3 overflow-x-auto rounded-lg border border-amber-200 bg-white/50">
+      <table className="w-full text-xs leading-relaxed"><caption className="sr-only">{table.title}, values in {table.unit}</caption>
+        <thead><tr className="bg-amber-100/70"><th scope="col" className="p-2 text-left">Indicator</th>{table.years.map((year) => <th key={year} scope="col" className="whitespace-nowrap p-2 text-right">{year}</th>)}</tr></thead>
+        <tbody>{table.rows.map((row) => <tr key={row.id} className={`border-t border-amber-100 ${row.total ? "bg-orange-50/70 font-semibold" : ""}`}>
+          <th scope="row" className="min-w-32 p-2 text-left align-top font-medium">{row.label}{row.context && <span className="block font-normal text-amber-900">{row.context}</span>}</th>
+          {row.cells.map((cell) => <td key={cell.period} className="whitespace-nowrap p-2 text-right align-top tabular-nums">{formatFactValue(cell.display, table.unit)}{cell.change && <Change {...cell.change} />}</td>)}
+        </tr>)}</tbody></table>
+    </div> : <p className="mt-3 flex min-h-20 items-center justify-center rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900">No reported numeric values. Missing periods are not zero.</p>}
+    {table.source && <p className="mt-2 text-xs leading-relaxed text-amber-900">{table.source}</p>}
+  </article>;
+}
+
+function AnswerChip({ cell }: { cell: Answer }) {
+  if (cell.total !== undefined && cell.yes !== undefined) {
+    const no = cell.total - cell.yes;
+    return <span className="inline-flex flex-wrap justify-end gap-1">
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800"><Check aria-hidden="true" className="h-3 w-3" />{cell.yes} Yes</span>
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-800"><X aria-hidden="true" className="h-3 w-3" />{no} No</span>
+    </span>;
+  }
+  if (cell.answer === "yes") return <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800"><Check aria-hidden="true" className="h-3 w-3" />Yes</span>;
+  if (cell.answer === "no") return <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-800"><X aria-hidden="true" className="h-3 w-3" />No</span>;
+  return <span className="text-amber-900/60" aria-label="Not reported">-</span>;
+}
+
+function AnswerTableView({ table }: { table: AnswerTable }) {
+  return <article className="clay-panel min-w-0 rounded-2xl p-4">
+    <h3 className="break-words text-base font-semibold leading-snug text-amber-950">{table.title}</h3>
+    <div role="region" aria-label={`${table.title} yes / no answers by year`} tabIndex={0} className="mt-3 overflow-x-auto rounded-lg border border-amber-200 bg-white/50">
+      <table className="w-full text-xs leading-relaxed"><caption className="sr-only">{table.title}, Yes or No by year</caption>
+        <thead><tr className="bg-amber-100/70"><th scope="col" className="p-2 text-left">Item</th>{table.years.map((year) => <th key={year} scope="col" className="whitespace-nowrap p-2 text-right">{year}</th>)}</tr></thead>
+        <tbody>{table.rows.map((row) => <tr key={row.id} className="border-t border-amber-100">
+          <th scope="row" className="min-w-32 p-2 text-left align-top font-medium">{row.label}</th>
+          {table.years.map((year) => <td key={year} className="whitespace-nowrap p-2 text-right align-top"><AnswerChip cell={row.cells.find((cell) => cell.period === year) ?? { period: year, answer: "missing" }} /></td>)}
+        </tr>)}</tbody></table>
+    </div>
+    {table.source && <p className="mt-2 text-xs leading-relaxed text-amber-900">{table.source}</p>}
+  </article>;
+}
+
+export function FactsheetSummary({ tables, counts = {}, theme, category, title = "Factsheet" }: { tables: Tbl[]; counts?: Counts; theme: Theme; category?: string; title?: string }) {
+  const colors = theme.colors ?? DEFAULT_COLORS;
+  const all = buildSections(tables, counts);
+  const showAll = !category || category === "All";
+  const sections = all.filter((section) => showAll || section.category === category);
+  return <div className="min-w-0 space-y-6">
+    {sections.map((section) => {
+      const index = all.indexOf(section);
+      const Icon = CATEGORY_ICONS[section.category];
+      const color = colors[index % colors.length];
+      const empty = !section.groups.length && !section.answerTables.length && !section.yearTables.some((table) => table.reported);
+      return <section key={section.category} aria-labelledby={`sec-${index}`} className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-200 pb-2">
+          <h2 id={`sec-${index}`} className="flex min-w-0 items-center gap-2 text-lg font-semibold text-amber-950"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><Icon aria-hidden="true" className="h-4 w-4" /></span>{CATEGORY_LABELS[section.category]}</h2>
+          <span className="ml-auto text-xs font-normal text-amber-900">{section.reported}/{section.indicators} indicators reported</span>
+          <FormViewButton title={CATEGORY_LABELS[section.category]} refs={formRefs(tables.filter((table) => table.cat === section.category))} />
+          {section.yearTables.some((table) => table.totalOnly) && <XlsDownloadButton tables={tables.filter((table) => table.cat === section.category)} counts={counts} title={title} label={CATEGORY_LABELS[section.category]} />}
+        </div>
+        {section.groups.map((group, position) => <CardSet key={group.id} group={group} colors={colors} heading={theme.heading} offset={index + position} />)}
+        {section.yearTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.yearTables.map((table) => table.totalOnly ? <TotalYearCards key={table.id} table={table} heading={theme.heading} color={color} /> : <YearTableView key={table.id} table={table} heading={theme.heading} />)}</div>}
+                {section.answerTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.answerTables.map((table) => <AnswerTableView key={table.id} table={table} />)}</div>}
+        {empty && <p className="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900">No reported values for this section yet. Missing values are not zero.</p>}
+      </section>;
+    })}
+  </div>;
+}

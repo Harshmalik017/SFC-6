@@ -16,12 +16,14 @@
 - Keep preview completeness warnings truthful; do not imply sample figures or continuously live data. Preserve missing/not-applicable/zero distinctions.
 - Keep application-authored notes consistent across tables and PDFs. Do not rewrite official bilingual labels or raw department records.
 
-## PDF contract
+## Visual factsheet and PDF contract
 - Keep the exporter in `src/features/factsheets/pdf/`; load it and fonts only after the export action.
-- A4 portrait, hierarchy-colored cards, Rural/Urban pill, repeated headings, wrapped cells and page-number footers.
-- Export the complete selected factsheet regardless of category visibility. Exclude navigation, Retry and operational error notices.
-- Keep all five annual columns together; wide grouped tables use four-value-column panels without dropping columns.
-- Preserve calculation/source cards and normalized units/percentage labels.
+- Cards, bar charts, trend lines, valid part-to-whole donut charts and compact visible exact-value tables. All current factsheet indicators are in the main layout, not hidden behind a summary.
+- A4 portrait, hierarchy-colored cards, Rural/Urban labels, repeated identity headings and page-number footers.
+- Export the same mixed visual design regardless of category visibility, with a hard maximum of four pages and as many indicators as fit readably. Exclude navigation, Retry and operational error notices.
+- Share metric selection and chart geometry between responsive SVG and vector PDF. Keep missing periods as gaps; retain all available years. Long/unrepresentable layouts fail explicitly, never clip or shrink below readable fonts.
+- Summary PDF preserves source labels and links conceptually to screen calculation detail; full definitions are also searchable metadata. The retained full-table renderer preserves its existing source/calculation cards and wide-column panels for compatibility.
+- Keep normalized units/percentage labels and distinguish snapshots from annual series. Coverage brackets do not mean certified statewide completeness.
 - Keep locally hosted Hind regular/bold fonts and their OFL license.
 - Hindi requires Fontkit GSUB/GPOS shaping and vector outlines, plus an invisible Unicode layer for search/copy. A Unicode font alone is insufficient.
 
