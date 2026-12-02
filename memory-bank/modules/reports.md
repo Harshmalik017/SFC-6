@@ -1,0 +1,12 @@
+# Reports
+Route `/reports`; owner `src/features/reports`.
+
+The landing page renders lightweight contract metadata and format actions. It does not import the 49-form sample catalog or local report snapshots.
+
+The API browser retains type/district/ID/form/year/language/zero/date filters, selected entity, explicit cursor paging, quality checks and CSV/Excel/JSON exports. Default form selection is Form 1; requests require an explicit load action.
+
+Applied filters determine displayed language and pagination; editing draft fields must not silently change the loaded page. Abort superseded requests. Real submissions are never called demo data.
+
+Blank form inspection requests one form and removes values server-side; it cannot guarantee fields absent from that submission.
+
+The [public information note](../../public/docs/Information-Being-Collected-From-Local-Bodies.md) is the sole note source. Native dialog behavior is shared. See [API](../API.md) and [Security](../SECURITY.md).

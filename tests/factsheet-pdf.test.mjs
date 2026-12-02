@@ -2,37 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { root, loadTs } from "./helpers/load-ts.mjs";
 import { jsPDF } from "jspdf";
 import { create as createFont } from "fontkit";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const require = createRequire(import.meta.url);
-const cache = new Map();
-function loadTs(relativePath) {
-  const filename = path.resolve(root, relativePath);
-  if (cache.has(filename)) return cache.get(filename).exports;
-  const module = { exports: {} };
-  cache.set(filename, module);
-  const output = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", output)(
-    (specifier) => specifier.endsWith(".json") ? require(path.resolve(path.dirname(filename), specifier)) : specifier.startsWith(".")
-      ? loadTs(path.relative(root, path.resolve(path.dirname(filename), `${specifier}.ts`)))
-      : require(specifier),
-    module, module.exports,
-  );
-  return module.exports;
-}
-
-const { createFactsheetPdf } = loadTs("lib/factsheet-pdf.ts");
-const { getLevel, resolve } = loadTs("lib/factsheet.ts");
-const { bodyTables } = loadTs("lib/prapatra-factsheet.ts");
-const { installIndicText } = loadTs("lib/pdf-indic-text.ts");
-const { FACTSHEET_FORMATS, resolveFactsheetFormat } = loadTs("lib/factsheet-formats.ts");
+const { createFactsheetPdf } = loadTs("src/features/factsheets/pdf/factsheet-pdf.ts");
+const { getLevel, resolve } = loadTs("src/features/factsheets/model.ts");
+const { bodyTables } = loadTs("src/features/factsheets/indicators.ts");
+const { installIndicText } = loadTs("src/features/factsheets/pdf/pdf-indic-text.ts");
+const { FACTSHEET_FORMATS } = loadTs("src/features/factsheets/formats.ts");
+const { loadLevel, loadFactsheetFormat } = loadTs("src/features/factsheets/templates.ts");
 const fonts = {
   regular: fs.readFileSync(path.join(root, "public/fonts/Hind-Regular.ttf")).toString("base64"),
   bold: fs.readFileSync(path.join(root, "public/fonts/Hind-Bold.ttf")).toString("base64"),
@@ -108,7 +87,7 @@ test("long multi-page tables repeat titles and keep urban labels and content ins
 });
 
 test("all 49 API forms export with bilingual context, all wide columns and visible calculation cards", () => {
-    const catalog = JSON.parse(fs.readFileSync(path.join(root, "data/prapatra-catalog.json"), "utf8"));
+    const catalog = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/prapatra-contract.json"), "utf8"));
     for (const category of catalog) {
       const tables = bodyTables({
         entity: { entityId: category.id, entityType: category.id, name: "Test", district: "Test" }, forms: category.forms,
@@ -145,8 +124,8 @@ test("embedded heading fonts contain actual English and Hindi glyphs and retain 
     assert.ok(drawn.some((item) => item.text === "25%"));
 });
 
-test("unavailable-data format export contains forms but never the website API error or retry banner", () => {
-    const level = getLevel("nagar-nikay");
+test("unavailable-data format export contains forms but never the website API error or retry banner", async () => {
+    const level = await loadLevel("nagar-nikay", "urban");
     const { drawn } = capturePdf({ title: "Example", levelLabel: level.label, levelSlug: level.slug, tables: level.tables, counts: {} });
     const strings = drawn.map((item) => item.text).join("\n");
     assert.match(strings, /Form 19/);
@@ -189,13 +168,13 @@ test("Hindi PDF text uses shaped glyph outlines and matching widths, with a sear
     assert.ok(wrapped.every((line) => doc.getTextWidth(line) <= 20));
 });
 
-test("seven downloadable formats retain live table definitions without sample data", () => {
+test("seven downloadable formats retain live table definitions without sample data", async () => {
     assert.deepEqual(FACTSHEET_FORMATS.map(({ id }) => id), [
       "state-rural", "state-urban", "district-rural", "district-urban",
       "block-rural", "gram-panchayat-rural", "nagar-nikay-urban",
     ]);
     for (const format of FACTSHEET_FORMATS) {
-      const { level, tables } = resolveFactsheetFormat(format);
+      const { level, tables } = await loadFactsheetFormat(format);
       assert.equal(tables, resolve(level, format.view).tables);
       assert.ok(tables.length > 0, format.id);
       assert.ok(tables.every((table) => !table.data || table.data.flat().every((value) => value === "-" || value === "Not loaded")), format.id);
@@ -203,7 +182,7 @@ test("seven downloadable formats retain live table definitions without sample da
       assert.ok(annual.length > 0, format.id);
       assert.ok(annual.every((table) => table.cols.some((column) => column.includes("2024-25"))), format.id);
     }
-    const urban = resolveFactsheetFormat(FACTSHEET_FORMATS.find(({ id }) => id === "district-urban")).tables;
+    const urban = (await loadFactsheetFormat(FACTSHEET_FORMATS.find(({ id }) => id === "district-urban"))).tables;
     for (const group of ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"]) {
       assert.ok(urban.some((table) => table.title.startsWith(`${group} / `)), group);
     }

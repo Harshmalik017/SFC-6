@@ -1,3 +1,15 @@
-# Memory Bank Index
-- [PRD.md](PRD.md) · [TRD.md](TRD.md) · [DESIGN.md](DESIGN.md) · [CHANGELOG.md](CHANGELOG.md) · [LOCATION-FILES.md](LOCATION-FILES.md)
-- modules/ (page-wise): [01-state](modules/01-state.md) · [02-district](modules/02-district.md) · [03-block](modules/03-block.md) · [04-gram-panchayat](modules/04-gram-panchayat.md) · [05-urban](modules/05-urban.md) · [06-formats](modules/06-formats.md) · [07-shared-components](modules/07-shared-components.md) · [08-indicators-and-triangulation](modules/08-indicators-and-triangulation.md) · [09-reports](modules/09-reports.md)
+# Memory bank
+
+Read this index first, then only the documents relevant to the task. Do not load every module or store raw API payloads here.
+
+## Core
+- [PRD](PRD.md): scope, workflows and protected behavior.
+- [Design](DESIGN.md): UI and PDF invariants.
+- [Architecture](ARCHITECTURE.md): source boundaries, SSR and data loading.
+- [API](API.md): implemented contract, configuration and backend gaps.
+- [Testing](TESTING.md): commands and regression gates.
+- [Security](SECURITY.md): credentials, validation, publication and dependencies.
+- [Change log](CHANGE_LOG.md): actual changes, not current requirements.
+
+## Modules
+[Home](modules/home.md) · [Locations](modules/locations.md) · [Factsheets](modules/factsheets.md) · [Factsheet formats](modules/factsheet-formats.md) · [Reports](modules/reports.md) · [Data quality](modules/data-quality.md) · [Shared UI](modules/shared-ui.md) · [Tier pages](modules/tier-pages.md) · [Geography](modules/geography.md) · [About](modules/about.md)

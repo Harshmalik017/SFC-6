@@ -1,30 +1,21 @@
-# DESIGN
-Current direction: warm, tactile claymorphism with a calm editorial hierarchy. The global theme is orange/yellow; location factsheets add their own distinct hierarchy identity colors.
+# Design invariants
 
-- Palette: toasted brown navigation, orange/yellow primary gradient, amber focus states, warm cream page surfaces, and deep brown text.
-- Clay surfaces: cards use a consistent, restrained warm elevation; buttons use a shorter, more defined resting shadow that deepens on hover and presses inward when activated. Nested panels use a softer shadow, while dialogs remain the highest surface.
-- Factsheet identity: State = orange/yellow, District = rose/red, Block = emerald/lime, Gram Panchayat = sky/cyan, Nagar Nikay = violet/fuchsia. These colors distinguish location hierarchy while the surrounding UI remains orange/yellow.
-- Tailwind scans `lib/` because hierarchy palettes are defined alongside the factsheet data model; preserve this content path when updating build configuration.
-- Factsheet hierarchy color must remain visible beyond the hero: KPI surfaces, category accents, table headers, data-quality panels, location icons, and selected Rural/Urban controls all use the active hierarchy palette.
-- KPI tiles: quiet warm-tinted surfaces and small clay-like orange/yellow markers, avoiding a different bright gradient on every tile.
-- Charts: interactive Recharts panels use orange/yellow series and disclose that displayed sample values are illustrative, not official finance data.
-- Navigation: warm dark-brown header/footer, tactile dropdown panels, and the quick-explorer selector with rural/urban mode labels.
-- Imagery: the State factsheet hero uses a wide Uttar Pradesh rural-to-urban illustration; Quick Explorer shows a map-search illustration before district selection and a village meeting photo after selection in Rural mode; a contextual panel switches between rural infrastructure and urban civic-service illustrations with the selected view. The Reports introduction uses report-and-chart artwork. Keep imagery responsive, locally served, and clearly illustrative rather than presenting it as reported data.
-- Reports: a single listing page; report forms open in a native accessible dialog with page filters, language switching, and downloads. The information note expands inline.
-- Factsheet formats: Reports includes seven hierarchy-colored cards for State Rural/Urban, District Rural/Urban, Block, Gram Panchayat and individual Nagar Nikay. Dialogs use the current location-based tables, periods, percentage definitions and source pills; All categories sits left and Generate PDF sits right. Blank PDFs contain no example submissions. Open dialogs lock background-page scrolling while retaining scrolling inside the dialog content.
-- Tables and category filters: rounded inset table surfaces and high-contrast hierarchy-colored headers. A single inline toolbar places the themed All categories selector on the left and Generate Factsheet on the right. Factsheet table headers retain calculation details without CSV/Excel export actions; report-browser tables retain their dedicated export controls.
-- Factsheet exports: Generate Factsheet produces a structured A4 portrait full-factsheet PDF using the active hierarchy palette, rounded cards, and a Rural/Urban pill for the active view. It excludes navigation cards, category controls, and data-status pills. Calculation details are hidden by default behind an accessible "i" button on the page, revealing a light-blue card with inline numerator/denominator pills.
-- PDF layout: vector location, category, and Rural/Urban icons; repeated table headings and running page headers; page-number-only footers; and wrapped table cells. Calculation details are always visible in light-blue cards with inline rounded numerator/denominator pills; only the web UI collapses calculations behind an "i" button. Keep full-factsheet exports independent of the on-screen category filter.
-- Non-State factsheets use an expanded curated selection of profile, receipts, spending, schemes, grants, staffing, assets, liabilities and services rather than every input row. Annual tables compare all five years (2020-21 to 2024-25), retaining grouped components per year. Unavailable source periods show "-" with an explanatory note; never estimate historical values or repeat point-in-time fields across years. Reports previews and PDFs use the same indicators.
-- Rural District factsheets use only matched Zila Panchayat forms; Blocks use Kshetra Panchayat forms, villages use Gram Panchayat forms and urban bodies use Nagar Nikay forms. The direct ZP route remains supported without an extra own-account navigation link. Urban District summaries retain separate body-type coverage; never infer cross-tier consolidation.
-- API loading/error/token messages and Retry appear above the indicator content. Keep the compact format visible with explicitly unloaded cells during outages, without a separate format-only notice; never substitute catalogue demo values. These operational banners are web-only and must not enter PDF options.
-- Factsheet text uses strong contrast, wrapping headings and cells, keyboard-scrollable tables and non-overlapping child-chooser prompts on small screens. Light hierarchy accent colors are reserved for dark hero surfaces, not icons on cream backgrounds.
-- Form-card headings show the indicator category, then a hierarchy-colored full-body-name pill such as "Zila Panchayat (Form 1)", then the data-status pill. Do not repeat the raw API source path below it. Unloaded values display as "-" on the page and in PDFs; PDF source captions use the same full-name attribution.
-- Apply this presentation to every hierarchy and Reports factsheet previews. Calculated cards identify their actual source form(s); State cards identify Rural/Urban summaries or API location coverage without inventing a State form number. Empty cards consistently show "No reported values"; real data and zero values retain their loaded status.
-- Explorer options and body links use API-provided names and exact entity IDs. Clearly mark local hierarchy/classification supplements; retain unlinked GPs under "Parent block unavailable" rather than guessing parents or hiding API-only locations. The static map enables only uniquely matched API districts. API directory failures are explicit and retryable; never replace department IDs with local codes.
-- Simple five-year PDF tables keep all five years together; wider grouped tables use panels of at most four value columns, retaining every column and repeating row labels. Locally hosted Hind regular/bold fonts (SIL OFL, license alongside fonts) cover both English and Hindi; the previous Devanagari-only fonts omitted Latin glyphs and made English headings invisible.
-- Hindi PDF rendering also requires Indic shaping, not just a Unicode font. Shape matras, reph and conjuncts with Fontkit and draw vector glyph outlines with a hidden searchable Unicode layer; use matching shaped text widths and grapheme-safe wrapping. Do not change correctly spelled department text to work around rendering defects.
-- Percentage indicators show a literal "%" beside numeric values on web and PDF, preserving coverage such as "20% [2/4]" and zero as "0%". Include supported own-source/grant shares, expenditure-to-receipts, and capital/revenue expenditure shares. Unloaded templates retain percentage definitions with "-" values, never catalogue sample calculations.
-- Icons: lucide (Landmark state, MapPinned district, LayoutGrid block, TreePine GP, Building2 urban, FileText/FileSpreadsheet/FileJson downloads).
-- Responsive: hamburger nav, 1→2→4 column grids, and card-first layout for dashboard reads; retain visible keyboard focus.
-- Favicon: app/icon.svg.
+- Preserve warm orange/yellow claymorphism, toasted-brown navigation, cream surfaces and restrained raised/inset shadows.
+- Factsheet identities: State orange/yellow; District/ZP rose/red; Block emerald/lime; GP sky/cyan; NN violet/fuchsia.
+- Tailwind must scan all `src/**/*.{ts,tsx}` because palette utilities are declared in feature models.
+- Keep category filtering and Generate Factsheet together; allow responsive stacking rather than clipping controls.
+- Tables wrap long bilingual content and use labelled, focusable horizontal scroll regions. Numeric columns use tabular figures.
+- Native dialogs contain their scrolling, close with Escape/backdrop/close button and restore opener focus. Shared behavior belongs in the dialog primitive.
+- Selects support keyboard navigation, search and incremental rendering of large option lists.
+- Provide visible focus, a skip link, heading hierarchy, mobile menu state and reduced-motion behavior.
+
+## PDF contract
+- Keep the exporter in `src/features/factsheets/pdf/`; load it and fonts only after the export action.
+- A4 portrait, hierarchy-colored cards, Rural/Urban pill, repeated headings, wrapped cells and page-number footers.
+- Export the complete selected factsheet regardless of category visibility. Exclude navigation, Retry and operational error notices.
+- Keep all five annual columns together; wide grouped tables use four-value-column panels without dropping columns.
+- Preserve calculation/source cards and normalized units/percentage labels.
+- Keep locally hosted Hind regular/bold fonts and their OFL license.
+- Hindi requires Fontkit GSUB/GPOS shaping and vector outlines, plus an invisible Unicode layer for search/copy. A Unicode font alone is insufficient.
+
+Blank layout definitions preserve presentation only; they are not reported submissions. See [API](API.md) for the pending schema capability.

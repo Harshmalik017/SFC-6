@@ -1,69 +1,59 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { loadTs } from "./helpers/load-ts.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const read = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
-const { districts } = read("lib/locations.json");
-const TYPE_SLUGS = new Set(["nagar-nigam", "nagar-palika-parishad", "nagar-panchayat", "not-yet-classified"]);
-const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const { buildApiLocationIndex, resolveApiLocation, apiEntityPath, apiIdentity, apiLocationCounts } = loadTs("src/features/locations/api-locations.ts");
+const { loadApiLocations } = loadTs("src/features/locations/server.ts");
+const page = (type, entities, nextCursor = null) => ({
+  entityType: type, data: entities.map((entity) => ({ entity: { entityType: type, ...entity }, forms: [] })),
+  page: { pageSize: 25, returned: entities.length, nextCursor }, generatedAt: "2026-11-03T11:34:00+05:30",
+});
+const gp = { entityId: "API/id ?#", name: "Aaspur", district: "Bareilly" };
 
-test("state totals match the source workbooks", () => {
-  const blocks = districts.flatMap((d) => d.blocks);
-  const gps = blocks.reduce((n, b) => n + b.gramPanchayats.length, 0);
-  const listings = districts.flatMap((d) => d.localBodies);
-  assert.equal(districts.length, 75);
-  assert.equal(districts.length, new Set(districts.map((d) => d.zillaPanchayat.code)).size);
-  assert.equal(blocks.length, 826);
-  assert.equal(gps, 57694);
-  assert.equal(new Set(listings.map((u) => u.code)).size, 765);
-  assert.equal(listings.length, 783);
+test("API identities round-trip without local codes and missing parents stay missing", () => {
+  const index = buildApiLocationIndex([page("gram-panchayat", [gp])]);
+  const path = apiEntityPath("gram-panchayat", gp.entityId);
+  assert.deepEqual(apiIdentity(path), { entityType: "gram-panchayat", entityId: gp.entityId });
+  assert.equal(resolveApiLocation(index, path).location.entity.name, gp.name);
+  assert.equal(index.locations[0].parentEntityId, undefined);
+  assert.equal(resolveApiLocation(index, "/gp/bareilly/guessed/aaspur").kind, "unavailable");
 });
 
-test("every local body has a valid type", () => {
-  for (const u of districts.flatMap((d) => d.localBodies)) {
-    assert.ok(["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Not yet classified"].includes(u.type), `${u.name}: ${u.type}`);
+test("unloaded or cursor-limited location counts never become zero or complete totals", () => {
+  const index = buildApiLocationIndex([page("gram-panchayat", [gp], "next")]);
+  assert.equal(apiLocationCounts(index)["Gram Panchayats"], "-");
+  assert.equal(apiLocationCounts(index)["Nagar Nigam"], "-");
+  assert.equal(apiLocationCounts(buildApiLocationIndex([page("gram-panchayat", [gp])]))["Gram Panchayats"], "1");
+});
+
+test("duplicate IDs are rejected and same-name bodies remain separately addressable", () => {
+  assert.throws(() => buildApiLocationIndex([page("gram-panchayat", [gp, gp])]), /Duplicate API location/);
+  const index = buildApiLocationIndex([page("gram-panchayat", [gp, { ...gp, entityId: "another" }])]);
+  assert.equal(index.locations.length, 2);
+  assert.equal(resolveApiLocation(index, "/gp/bareilly/a/aaspur").kind, "unavailable");
+});
+
+test("a directory request loads one cursor page of one selected API type only", async () => {
+  const previous = { fetch: globalThis.fetch, base: process.env.SFC_API_BASE_URL, token: process.env.SFC_API_TOKEN, ttl: process.env.SFC_API_CACHE_TTL_SECONDS };
+  process.env.SFC_API_BASE_URL = "https://directory.invalid";
+  process.env.SFC_API_TOKEN = "test-only";
+  process.env.SFC_API_CACHE_TTL_SECONDS = "0";
+  const requests = [];
+  globalThis.fetch = async (input) => {
+    requests.push(new URL(input));
+    return Response.json(page("gram-panchayat", [gp], "next"));
+  };
+  try {
+    const index = await loadApiLocations({ type: "gram-panchayat", district: "Bareilly" });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].searchParams.get("forms"), "1");
+    assert.equal(requests[0].searchParams.get("district"), "Bareilly");
+    assert.equal(index.pages["gram-panchayat"].nextCursor, "next");
+    await assert.rejects(() => loadApiLocations({ type: "gram-panchayat" }), /Select a district/);
+  } finally {
+    globalThis.fetch = previous.fetch;
+    for (const [key, value] of [["SFC_API_BASE_URL", previous.base], ["SFC_API_TOKEN", previous.token], ["SFC_API_CACHE_TTL_SECONDS", previous.ttl]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
   }
-});
-
-test("duplicate ULB listings are either resolved or in the review file", () => {
-  const seen = new Map();
-  for (const d of districts) for (const u of d.localBodies) seen.set(u.code, (seen.get(u.code) ?? 0) + 1);
-  const duplicated = [...seen.values()].filter((n) => n > 1).length;
-  const review = read("scripts/locations-review.json").unresolvedUlbDistricts;
-  assert.equal(duplicated, review.length);
-});
-
-test("each district has a public detail file with matching counts", () => {
-  for (const d of districts) {
-    const file = path.join(root, "public/locations", `${slugify(d.name)}.json`);
-    assert.ok(fs.existsSync(file), `missing ${file}`);
-    const detail = JSON.parse(fs.readFileSync(file, "utf8"));
-    assert.equal(detail.blocks.length, d.blocks.length, d.name);
-    assert.equal(detail.localBodies.length, d.localBodies.length, d.name);
-    assert.equal(detail.blocks.reduce((n, b) => n + b.gps.length, 0), d.blocks.reduce((n, b) => n + b.gramPanchayats.length, 0), d.name);
-    for (const u of detail.localBodies) assert.ok(TYPE_SLUGS.has(u.typeSlug), `${d.name}: ${u.typeSlug}`);
-  }
-});
-
-test("canonical entity identifiers and compatibility routes are retained", () => {
-  const domain = fs.readFileSync(path.join(root, "lib/entity-domain.ts"), "utf8");
-  const reports = fs.readFileSync(path.join(root, "lib/reports.ts"), "utf8");
-  const tierPage = fs.readFileSync(path.join(root, "app/tier/[slug]/page.tsx"), "utf8");
-  const legacyNagarNikayPage = fs.readFileSync(path.join(root, "app/urban/[d]/[t]/[n]/page.tsx"), "utf8");
-  const canonicalNagarNikayPage = path.join(root, "app/nagar-nikay/[d]/[t]/[n]/page.tsx");
-
-  for (const id of ["gram-panchayat", "kshetra-panchayat", "jila-panchayat", "nagar-nikay"]) {
-    assert.match(domain, new RegExp(`"${id}"`));
-  }
-  assert.match(domain, /"zila-panchayat": "jila-panchayat"/);
-  assert.match(domain, /"urban-local-body": "nagar-nikay"/);
-  assert.match(reports, /jila-panchayat\.en\.json/);
-  assert.match(reports, /nagar-nikay\.en\.json/);
-  assert.match(reports, /findReport/);
-  assert.match(tierPage, /permanentRedirect/);
-  assert.match(legacyNagarNikayPage, /permanentRedirect\(`\/nagar-nikay\//);
-  assert.ok(fs.existsSync(canonicalNagarNikayPage));
 });

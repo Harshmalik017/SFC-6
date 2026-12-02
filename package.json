@@ -3,12 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
-    "lint": "next lint",
-    "test": "node --test tests/*.test.mjs",
-    "locations": "node scripts/build-locations.mjs"
+    "lint": "eslint src tests",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",
@@ -19,21 +19,28 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.453.0",
-    "next": "14.2.15",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "recharts": "^2.13.0",
+    "next": "16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tailwind-merge": "^2.5.4"
   },
   "devDependencies": {
     "@types/fontkit": "^2.0.9",
     "@types/node": "^20.16.0",
-    "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
-    "postcss": "^8.4.47",
+    "postcss": "^8.5.29",
     "tailwindcss": "^3.4.14",
     "typescript": "^5.6.0",
-    "xlsx": "^0.18.5"
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.4.6"
+  },
+  "overrides": {
+    "postcss": "$postcss",
+    "postcss-selector-parser": "^6.1.6"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

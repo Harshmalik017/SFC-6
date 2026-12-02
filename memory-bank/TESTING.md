@@ -1,0 +1,31 @@
+# Testing
+
+## Commands
+```text
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+Node 22.13+ is required; CI uses Node 24. Node's test runner remains the logic/PDF runner. Tests use the shared TypeScript loader and sanitized contract fixtures; no department token is needed.
+
+To avoid a running server's `.next`, set `NEXT_BUILD_DIR=.next-check` for a coordinated validation build/start. Do not stop unrelated processes or overwrite another server's output.
+
+## Required regressions
+- Exact canonical type/ID requests; no global directory or unrelated type/district reads.
+- Single-page directory/report browsing; no automatic cursor drain.
+- Query/response/error validation; duplicate IDs/cursors; cancellation, scope and cache behavior.
+- Positive/zero/missing/not-applicable values; source-year context; normalized money; paired-body ratios.
+- Rural District = ZP own accounts; NN grouping retains unclassified bodies and explicit coverage.
+- All 49 contract form shapes, selected indicators, seven formats and bilingual PDF rendering.
+- PDF source/calculation cards, wide-column panels, portrait bounds, headers/footers, font coverage and Indic shaping.
+- CSV quoting/Unicode/formula neutralization; JSON fidelity; existing Excel-compatible export.
+
+## Browser checks
+Home; every factsheet hierarchy; Rural/Urban District; Reports; seven format dialogs; information note; legacy redirects. Check 320/375/768/1024/1440 widths, long bilingual labels, zoom, keyboard select/menu/dialog behavior, focus return and table scrolling.
+
+Inspect actual browser/upstream requests and initial server HTML, not only visible values. Successful live-data validation additionally requires a securely configured token.
+
+Pre-refactor deterministic PDF baselines are session verification artifacts, not memory-bank payloads. Compare identical inputs/fonts/date when checking renderer parity. Updated API provenance copy is content, not a redesign.

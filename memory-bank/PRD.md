@@ -1,8 +1,26 @@
-# PRD — SFC Dashboard
-**Goal:** location-wise factsheets for Sixth SFC, Uttar Pradesh. State map → District → Block (Kshetra Panchayat) → Gram Panchayat; urban: District → Body type → Local body.
-**Content:** each factsheet is built from indicators of the department JSON form tables (GP 25 pp, KP 6 pp, ZP 27 pp, ULB 27 pp; FY 2020-21 to 2024-25; ₹ thousand rural, ₹ lakh urban).
-**Menu:** State Explorer; Factsheet formats (`/formats`) catalogs State, District, Block, GP, and Urban structures on one page, with a dialog preview per format and rural/urban variants where applicable.
-**Reports:** one `/reports` page lists the four forms; a View report action opens a dialog with page filtering, Hindi/English switching, and CSV/Excel exports. The information note expands inline on that page.
-**Every table:** CSV / Excel / JSON download. **Pending data:** shown as "—" with an "Awaiting department data" badge.
-**Out of scope v0.2:** real values, auth, PC/AC views (Parliament/Assembly list dropped).
-Footer carries the mandatory demonstration disclaimer.
+# Product requirements
+
+## Purpose
+Read-only location-wise factsheets and department Prapatra reports for Uttar Pradesh's Sixth State Finance Commission.
+
+## Supported workflows
+- Home: Rural/Urban explorer and district map.
+- State, District, Zila Panchayat, Block/Kshetra Panchayat, Gram Panchayat and Nagar Nikay factsheets.
+- Reports: API form/indicator inspection, selected submission browsing, filters, language selection, cursor pagination and CSV/Excel/JSON exports.
+- Seven blank factsheet formats and A4 portrait PDF generation.
+- Existing compatibility URLs, About, Geography and tier explanation pages.
+
+## Data requirements
+- Reported values and navigable body identities come only from the configured department API.
+- Load only the opened body, district, form or explicitly requested cursor page.
+- Show missing configuration, unavailable data and incomplete coverage explicitly. Never replace them with local records, sample values or fabricated zeroes.
+- Rural District factsheets describe ZP own accounts, not summed GP/KP accounts.
+- Urban District summaries are gross comparable totals, grouped by API-supplied classification, not certified consolidated accounts.
+
+## Protected behavior
+Preserve factsheet hierarchy styling, curated indicators, five-year comparisons, source units, percentages, Hindi rendering and PDF design. PDF scope is independent of the visible category filter.
+
+## External dependencies
+A complete location directory, verified GP parents, aliases, versioned blank schemas and State summaries are not documented by the supplied API. Complete API-only schema/legacy-hierarchy parity remains blocked on these capabilities. Blank presentation layouts remain server-only, value-free compatibility definitions until that gate is met.
+
+No new authentication workflow, demo charts, PC/AC analytics or inferred financial records are included.
