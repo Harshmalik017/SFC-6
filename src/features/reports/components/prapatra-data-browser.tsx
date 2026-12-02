@@ -93,7 +93,6 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
   const selected =
     response?.data.find((entry) => entry.entity.entityId === selectedEntityId) ??
     response?.data[0];
-  const currentCursor = cursorHistory.at(-1);
   const nextCursor = response?.page.nextCursor ?? null;
   const pageQuality = useMemo(() => response ? analysePrapatraPage(response) : null, [response]);
   const selectedQuality = useMemo(() => selected ? analysePrapatraEntity(selected, applied.forms.trim() ? applied.forms.split(",").map(Number) : undefined) : null, [selected, applied.forms]);
@@ -105,18 +104,18 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <CardTitle as="h2" className="flex items-center gap-2"><Database className="h-5 w-5 text-orange-600" />Department Prapatra data</CardTitle>
-              <CardDescription>Load selected forms from the department API. Authentication remains server-side.</CardDescription>
+              <CardTitle as="h2" className="flex items-center gap-2"><Database className="h-5 w-5 text-orange-600" />Department Records</CardTitle>
+              <CardDescription>Choose your filters to view department forms and records.</CardDescription>
             </div>
             <Badge variant={response ? "secondary" : "outline"}>
-              {response ? `Generated ${new Date(response.generatedAt).toLocaleString("en-IN")}` : "API not loaded"}
+              {response ? `Data generated ${new Date(response.generatedAt).toLocaleString("en-IN")}` : "No records loaded"}
             </Badge>
           </div>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             <label className="grid gap-1 text-xs font-medium text-amber-900/70">
-              Entity type
+              Local Body Type
               <select
                 className={input}
                 name="entityType" autoComplete="off" value={filters.entityType}
@@ -130,8 +129,9 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
               <input className={input} name="district" autoComplete="off" value={filters.district} onChange={(event) => set("district", event.target.value)} placeholder="e.g. Bareilly" />
             </label>
             <label className="grid gap-1 text-xs font-medium text-amber-900/70">
-              Entity ID
-              <input className={input} name="entityId" autoComplete="off" value={filters.entityId} onChange={(event) => set("entityId", event.target.value)} placeholder="Comma-separated API IDs" />
+              Department Record ID (optional)
+              <input className={input} name="entityId" autoComplete="off" value={filters.entityId} onChange={(event) => set("entityId", event.target.value)} placeholder="Enter record IDs" />
+              <span className="font-normal">For multiple IDs, separate them with commas.</span>
             </label>
             <label className="grid gap-1 text-xs font-medium text-amber-900/70">
               Language
@@ -142,7 +142,7 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
               </select>
             </label>
             <label className="grid gap-1 text-xs font-medium text-amber-900/70">
-              Forms
+              Form Numbers
               <input className={input} name="forms" autoComplete="off" value={filters.forms} onChange={(event) => set("forms", event.target.value)} placeholder="e.g. 1,3,10" />
             </label>
             <label className="grid gap-1 text-xs font-medium text-amber-900/70">
@@ -174,13 +174,13 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
             </label>
             <label className="flex items-center gap-2 self-end rounded-xl border border-amber-200/80 bg-[#fffdf8] p-3 text-sm text-amber-950">
               <input name="includeZero" type="checkbox" checked={filters.includeZero} onChange={(event) => set("includeZero", event.target.checked)} />
-              Include rows whose values are zero
+              Include zero values
             </label>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="accent" disabled={loading} onClick={() => void load(filters)}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Filter className="h-4 w-4" />}
-              Load department data
+              View Records
             </Button>
             <Button variant="outline" disabled={loading} onClick={() => { setFilters(INITIAL_FILTERS); setApplied(INITIAL_FILTERS); setResponse(null); setError(null); setCursorHistory([undefined]); window.history.replaceState(null, "", window.location.pathname); }}>
               <RotateCcw className="h-4 w-4" />Reset
@@ -193,7 +193,7 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
       {error && <RealtimeApiNotice error={error} onRetry={() => void load(retryRef.current.filters, retryRef.current.cursor, retryRef.current.history)} />}
 
       {response && response.data.length === 0 && (
-        <Card><CardContent className="p-5 text-sm text-amber-900/70">No entities matched the selected filters.</CardContent></Card>
+        <Card><CardContent className="p-5 text-sm text-amber-900/70">No local bodies match your selection. Try changing the filters.</CardContent></Card>
       )}
 
       {response && response.data.length > 0 && (
@@ -201,13 +201,13 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
           <Card>
             <CardContent className="flex flex-wrap items-end justify-between gap-3 p-4">
               <label className="grid w-full min-w-0 gap-1 text-xs font-medium text-amber-900/70 sm:w-auto sm:min-w-[260px]">
-                Entity on this page
+                Select a Local Body
                 <select className={input} value={selected?.entity.entityId} onChange={(event) => setSelectedEntityId(event.target.value)}>
                   {response.data.map(({ entity }) => <option key={entity.entityId} value={entity.entityId}>{entity.name} · {entity.district}</option>)}
                 </select>
               </label>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{response.page.returned} returned</Badge>
+                <Badge variant="secondary">{response.page.returned} {response.page.returned === 1 ? "record" : "records"} on this page</Badge>
                 <Badge variant="outline">{selected?.forms.length ?? 0} forms</Badge>
                 <Button
                   size="sm"
@@ -240,29 +240,29 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
             <div className="space-y-4">
               <Card>
                 <CardContent className="flex flex-wrap gap-x-6 gap-y-2 p-4 text-sm">
-                  <span><b>Entity ID:</b> {selected.entity.entityId}</span>
-                  <span><b>Type:</b> {ENTITY_DOMAINS[selected.entity.entityType].label}</span>
+                  <span><b>Department Record ID:</b> {selected.entity.entityId}</span>
+                  <span><b>Local Body Type:</b> {ENTITY_DOMAINS[selected.entity.entityType].label}</span>
                   <span><b>District:</b> {selected.entity.district}</span>
                   {selected.entity.nikayType && <span><b>Nikay type:</b> {selected.entity.nikayType.replaceAll("_", " ")}</span>}
-                  {selected.entity.headName && <span><b>Head:</b> {selected.entity.headName}</span>}
+                  {selected.entity.headName && <span><b>Head of Local Body:</b> {selected.entity.headName}</span>}
                 </CardContent>
               </Card>
               {selectedQuality && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-base">Data quality</CardTitle>
-                    <CardDescription>Checks expose source gaps without changing department values.</CardDescription>
+                    <CardTitle className="text-base">Record Checks</CardTitle>
+                    <CardDescription>Check for missing information and repeated entries.</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="flex flex-wrap gap-2">
                       <Badge variant={selectedQuality.receivedForms === selectedQuality.expectedForms ? "secondary" : "warn"}>
                         Forms: {selectedQuality.receivedForms}/{selectedQuality.expectedForms}
                       </Badge>
-                      <Badge variant="secondary">{selectedQuality.reportedValues} reported cells</Badge>
+                      <Badge variant="secondary">{selectedQuality.reportedValues} values reported</Badge>
                       <Badge variant={selectedQuality.missingValues ? "warn" : "secondary"}>{selectedQuality.missingValues} not reported</Badge>
                       <Badge variant="outline">{selectedQuality.notApplicableValues} not applicable</Badge>
                       {pageQuality?.duplicateEntityIds.includes(selected.entity.entityId) && (
-                        <Badge variant="warn">Duplicate entity ID on page</Badge>
+                        <Badge variant="warn">A local-body record appears more than once on this page.</Badge>
                       )}
                     </div>
                     <ul className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -284,9 +284,8 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
                 />
               ))}
               {selected.forms.length === 0 && (
-                <Card><CardContent className="p-5 text-sm text-amber-900/70">This entity has no forms in the selected response.</CardContent></Card>
+                <Card><CardContent className="p-5 text-sm text-amber-900/70">No forms are available for this local body with your current selection.</CardContent></Card>
               )}
-              <span className="sr-only">{currentCursor ?? "first-page"}</span>
             </div>
           )}
         </>

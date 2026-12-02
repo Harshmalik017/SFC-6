@@ -1,2 +1,2 @@
-export const DISCLAIMER = "This portal is an analytical demonstration environment — not an official Government of Uttar Pradesh website. Original information is drawn from Department for representation and visualization. For authoritative records and official transactions, refer to department's designated channels.";
+export const DISCLAIMER = "This dashboard is for demonstration and analysis. It is not an official Government of Uttar Pradesh website. For official records and services, contact the concerned department.";
 export const COPYRIGHT = "© 2026 Developer Details (Data Consultant). All Rights Reserved.";

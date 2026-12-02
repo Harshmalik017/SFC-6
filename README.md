@@ -65,6 +65,6 @@ For an isolated build beside a running development server, set `NEXT_BUILD_DIR=.
 - `tests`: behavior/PDF regressions and sanitized contract fixtures.
 - `memory-bank`: concise current [documentation index](memory-bank/INDEX.md), loaded on demand.
 
-`/formats` redirects to `/reports`; legacy `/urban/...` redirects to `/nagar-nikay/...`. Ambiguous legacy locations or unavailable parent relationships are not silently mapped to a different body.
+Factsheet formats are available within `/reports`. The standalone `/about`, `/geography` and `/formats` routes have been removed. Legacy `/urban/...` redirects to `/nagar-nikay/...`. Ambiguous legacy locations or unavailable parent relationships are not silently mapped to a different body.
 
 This is an analytical demonstration portal, not an official Government of Uttar Pradesh website. Confirm publication permission before exposing additional department fields.

@@ -66,23 +66,23 @@ export function analysePrapatraEntity(data: PrapatraEntityData, requestedForms?:
 
   checks.push(
     duplicateForm
-      ? { id: "duplicate-forms", status: "warning", message: "The response contains duplicate form numbers." }
-      : { id: "duplicate-forms", status: "pass", message: "Form numbers are unique." },
+      ? { id: "duplicate-forms", status: "warning", message: "A form number appears more than once." }
+      : { id: "duplicate-forms", status: "pass", message: "No repeated form numbers." },
   );
   checks.push(
     missingValues > 0
-      ? { id: "missing-values", status: "warning", message: `${missingValues} expected cells are null or not reported.` }
-      : { id: "missing-values", status: "pass", message: "No reported cells are null." },
+      ? { id: "missing-values", status: "warning", message: `${missingValues} ${missingValues === 1 ? "value is" : "values are"} missing.` }
+      : { id: "missing-values", status: "pass", message: "No missing values found in the fields checked." },
   );
   checks.push(
     duplicateColumns
-      ? { id: "duplicate-columns", status: "warning", message: "A form contains duplicate column keys." }
-      : { id: "duplicate-columns", status: "pass", message: "Column keys are unique within each form." },
+      ? { id: "duplicate-columns", status: "warning", message: "Some form fields are repeated." }
+      : { id: "duplicate-columns", status: "pass", message: "No repeated form fields found." },
   );
   checks.push(
     unexpectedColumns > 0
-      ? { id: "unexpected-value-keys", status: "warning", message: `${unexpectedColumns} value keys are absent from the declared columns.` }
-      : { id: "unexpected-value-keys", status: "pass", message: "All item value keys appear in the declared columns." },
+      ? { id: "unexpected-value-keys", status: "warning", message: `${unexpectedColumns} ${unexpectedColumns === 1 ? "value does" : "values do"} not match the form's fields. Contact the portal administrator.` }
+      : { id: "unexpected-value-keys", status: "pass", message: "All values match the form's fields." },
   );
 
   return {

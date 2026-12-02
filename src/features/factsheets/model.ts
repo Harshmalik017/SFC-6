@@ -49,7 +49,7 @@ const UR: Tbl[] = [
 const cnt = (id: string, rows: string[]): Tbl => ({
   ...T(id, "Local-body coverage", "Demography & Profile", "", CNT, ["Available coverage"], rows),
   showDataStatus: false,
-  note: "Counts cover API-returned submissions, not a certified statewide total. Unloaded counts and missing hierarchy/classification remain unavailable.",
+  note: "Counts cover department records currently available to the dashboard, not all local bodies in the state. Missing counts are shown as unavailable.",
 });
 export type Check = { id: string; name: string; rule: string; tables: string; method: string };
 export const CHECKS: Check[] = [

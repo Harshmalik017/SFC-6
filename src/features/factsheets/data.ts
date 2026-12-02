@@ -53,7 +53,7 @@ export function buildFactsheetData(
       matched.push(data);
     }
   }
-  const source = `SFC Prapatra API. Generated ${responses.map((response) => response.generatedAt).join("; ")}. Approval and revision status are not supplied by this API contract; no status is inferred.`;
+  const source = `Source: Department Prapatra records. Data generated: ${responses.map((response) => new Date(response.generatedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })).join("; ")} (IST). Approval and revision details are unavailable.`;
   if (scope.target || scope.view === "rural") {
     if (matched.length !== 1) throw new Error(matched.length ? "Multiple department bodies were returned for this own-account factsheet; no submission was selected." : "No department submission was returned for this location.");
     const selected = matched[0];
@@ -72,7 +72,7 @@ export function buildFactsheetData(
     }
   }
   if (!matched.length) throw new Error("No department submissions were returned for this district.");
-  warnings.push("District totals cover API-returned submissions only, not a complete location census. Missing classifications remain unclassified.");
+  warnings.push("District totals include only local bodies with available department records. Some local bodies may be missing. Unknown local-body types are shown separately.");
   return {
     tables, source, warnings: [...new Set(warnings)], district: matched[0].entity.district,
     bodies: matched.map((data) => ({

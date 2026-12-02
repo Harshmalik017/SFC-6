@@ -47,7 +47,7 @@ function CatalogDialog({ type, mode, onClose }: { type: EntityId; mode: "forms" 
           throw new PrapatraApiError(failure.status, failure.code, failure.message);
         }
         const selected = parsePrapatraResponse(body).data[0]?.forms.find((entry) => entry.formNo === number);
-        if (!selected) throw new PrapatraApiError(404, "NOT_FOUND", "This form was not supplied by the API. Try another form or inspect an individual submission.");
+        if (!selected) throw new PrapatraApiError(404, "NOT_FOUND", "This form is unavailable. Try another form or view a local body's records.");
         if (!controller.signal.aborted) setForm(selected);
       } catch (cause) {
         if (!controller.signal.aborted) setError(apiFailure(cause));
@@ -62,7 +62,7 @@ function CatalogDialog({ type, mode, onClose }: { type: EntityId; mode: "forms" 
         {Array.from({ length: ENTITY_DOMAINS[type].formCount }, (_, index) => <option key={index} value={index + 1}>Form {index + 1}</option>)}
       </select>
     </label>
-    <p className="text-xs leading-relaxed text-amber-900">Field definitions come from one API-returned submission for this form; missing fields are not inferred. A dedicated blank-schema endpoint is still required for guaranteed complete templates. No submission values are shown here.</p>
+    <p className="text-xs leading-relaxed text-amber-900">This preview shows fields from an example department record. It may not include every field. Figures are not displayed.</p>
     {error && <RealtimeApiNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />}
     {!form && !error && <p role="status">Loading selected form…</p>}
     {form && (mode === "forms" ? <PrapatraFormTable key={number} form={form} language="both" entityId={type} showDownloads={false} mode="schema" /> : <section>
@@ -82,9 +82,9 @@ export function FactsheetFormatsBrowser() {
     ...(["kshetra-panchayat", "gram-panchayat", "nagar-nikay"] as const).map((type) => ({ title: type === "kshetra-panchayat" ? "Block - Kshetra Panchayat" : type === "gram-panchayat" ? "Village - Gram Panchayat" : "Individual Nagar Nikay", type, formats: [categoryFormat[type]] })),
   ];
   return <section className="flex flex-col gap-8">
-    <header className="space-y-2"><p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-700">SFC Prapatra API</p><h1 className="flex items-center gap-2 text-3xl font-bold text-amber-950"><FileStack className="h-7 w-7" aria-hidden="true" />Reports</h1></header>
+    <header className="space-y-2"><h1 className="flex items-center gap-2 text-3xl font-bold text-amber-950"><FileStack className="h-7 w-7" aria-hidden="true" />Reports</h1></header>
     <section aria-labelledby="coverage-title"><h2 id="coverage-title" className="mb-4 text-xl font-bold">At a glance</h2>
-      <div className="grid gap-4 sm:grid-cols-3">{[{ value: ENTITY_IDS.length, label: "Local-body types" }, { value: ENTITY_IDS.reduce((sum, type) => sum + ENTITY_DOMAINS[type].formCount, 0), label: "Documented forms" }, { value: "API", label: "Fields loaded on demand" }].map((item) => <article key={item.label} className="rounded-[24px] border border-white/80 bg-[#fffaf0] p-5 shadow-clay-soft"><p className="text-3xl font-extrabold">{item.value}</p><p className="text-xs font-semibold text-amber-900">{item.label}</p></article>)}</div>
+      <div className="grid gap-4 sm:grid-cols-2">{[{ value: ENTITY_IDS.length, label: "Local-body types" }, { value: ENTITY_IDS.reduce((sum, type) => sum + ENTITY_DOMAINS[type].formCount, 0), label: "Form types" }].map((item) => <article key={item.label} className="rounded-[24px] border border-white/80 bg-[#fffaf0] p-5 shadow-clay-soft"><p className="text-3xl font-extrabold">{item.value}</p><p className="text-xs font-semibold text-amber-900">{item.label}</p></article>)}</div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{ENTITY_IDS.map((type) => <article key={type} className="flex min-w-0 items-center gap-3 rounded-2xl bg-[#fffaf0] p-4 shadow-clay-soft"><MapPinned className="h-5 w-5 shrink-0" aria-hidden="true" /><h3 className="min-w-0 flex-1 font-bold">{ENTITY_DOMAINS[type].label}</h3><span className="shrink-0 text-xs">{ENTITY_DOMAINS[type].formCount} forms</span></article>)}</div>
     </section>
     <Card><CardHeader><CardTitle as="h2" className="flex items-center gap-2 text-xl"><BookOpen className="h-5 w-5" aria-hidden="true" />Forms, indicators and factsheet formats</CardTitle></CardHeader><CardContent>

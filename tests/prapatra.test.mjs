@@ -7,6 +7,7 @@ import { root, loadTs } from "./helpers/load-ts.mjs";
 const { parsePrapatraResponse } = loadTs("src/lib/api/prapatra-types.ts");
 const { ENTITY_DOMAINS } = loadTs("src/lib/domain/entity-domain.ts");
 const { displayValue, headerColumns, headerGroups } = loadTs("src/lib/domain/prapatra-view.ts");
+const { analysePrapatraEntity } = loadTs("src/features/reports/quality.ts");
 
 const response = {
   entityType: "gram-panchayat",
@@ -56,6 +57,24 @@ test("canonical entity metadata matches department form counts", () => {
   assert.equal(ENTITY_DOMAINS["kshetra-panchayat"].formCount, 6);
   assert.equal(ENTITY_DOMAINS["jila-panchayat"].formCount, 12);
   assert.equal(ENTITY_DOMAINS["nagar-nikay"].formCount, 19);
+});
+
+test("record checks explain missing and repeated fields while preserving zero and not-applicable counts", () => {
+  const record = parsePrapatraResponse(response).data[0];
+  const quality = analysePrapatraEntity(record, [1]);
+  assert.equal(quality.reportedValues, 1);
+  assert.equal(quality.missingValues, 1);
+  assert.equal(quality.notApplicableValues, 2);
+  assert.deepEqual(quality.checks.find((check) => check.id === "missing-values"), {
+    id: "missing-values", status: "warning", message: "1 value is missing.",
+  });
+  const repeated = structuredClone(record);
+  repeated.forms[0].columns.push({ ...repeated.forms[0].columns[0] });
+  repeated.forms[0].items[0].values.extra = 7;
+  const checks = analysePrapatraEntity(repeated, [1]).checks;
+  assert.equal(checks.find((check) => check.id === "duplicate-columns").message, "Some form fields are repeated.");
+  assert.match(checks.find((check) => check.id === "unexpected-value-keys").message, /1 value does not match the form's fields.*Contact the portal administrator/);
+  assert.doesNotMatch(checks.map((check) => check.message).join(" "), /null|column keys|value keys|response/);
 });
 
 test("sanitized contract fixture covers all 49 forms and supplied row shapes", () => {
@@ -191,7 +210,7 @@ test("short factsheets keep missing selected fields explicit and preserve zero v
   assert.deepEqual(receipts.data[0].slice(0, 4), ["-", "-", "-", "-"]);
   assert.equal(receipts.rows.length, 3);
   assert.ok(receipts.data.slice(1).flat().every((value) => value === "Not reported"));
-  assert.match(receipts.note, /expected source labels/);
+  assert.match(receipts.note, /could not be matched to the department's form labels/);
 });
 
 test("five-year grouped comparisons preserve both components and mark unavailable periods without estimates", () => {
@@ -283,7 +302,7 @@ test("schema mismatches and duplicate revisions cannot silently contaminate tota
   const a = body("kshetra-panchayat", "A", [form(2, [item("Grand total", { "2024-25": 10 })])]);
   const b = body("kshetra-panchayat", "B", [form(2, [item("Different source", { "2024-25": 100 })])]);
   const result = aggregateTables("kshetra-panchayat", [a, b], 2, "KP");
-  assert.ok(result.warnings.some((warning) => warning.includes("incompatible schemas")));
+  assert.ok(result.warnings.some((warning) => warning.includes("different form layouts") && warning.includes("excluded from these totals")));
   assert.match(result.tables.find((table) => table.id.endsWith("-form-2")).data[0][0], /\[1\/2\]/);
   assert.throws(() => bodyTables({ ...a, forms: [a.forms[0], a.forms[0]] }), /Duplicate Form/);
 });
@@ -321,7 +340,8 @@ test("API loader traverses all pages with zeros and no form filter, and surfaces
     assert.equal(requests[0].searchParams.get("includeZero"), "true");
     assert.equal(requests[0].searchParams.has("forms"), false);
     globalThis.fetch = async () => new Response("", { status: 500 });
-    await assert.rejects(() => fetchAllPrapatraData("gram-panchayat", { district: "Bareilly" }), /request failed/);
+    await assert.rejects(() => fetchAllPrapatraData("gram-panchayat", { district: "Bareilly" }), (error) =>
+      error.status === 502 && error.code === "API_ERROR" && /temporarily unavailable/.test(error.message));
   } finally {
     globalThis.fetch = originalFetch;
     for (const [key, value] of [["SFC_API_BASE_URL", old.base], ["SFC_API_TOKEN", old.token], ["SFC_API_CACHE_TTL_SECONDS", old.ttl]]) {

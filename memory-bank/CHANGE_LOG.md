@@ -1,5 +1,15 @@
 # Change log
 
+## Route cleanup
+- Removed About, Geography and the standalone Formats redirect, including their menu links and route-specific documentation.
+- Factsheet format browsing and downloads remain available within Reports.
+- Expected department failures keep visitor notices and warning-level diagnostics without triggering development error overlays.
+
+## Public language
+- Simplified application-owned portal, validation, record-check and shared PDF-note wording for non-technical users.
+- Removed Reports API branding/metric and the public Geography backend-requirements section; requirements remain in API documentation.
+- Preserved controls, downloads, calculations, error codes/statuses, official source labels and meaningful data limitations.
+
 ## Source and API organization
 - Moved the application into `src` with route, shared UI, feature, API and domain boundaries.
 - Replaced root/statewide directory discovery with scoped single-page location requests.

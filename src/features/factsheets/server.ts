@@ -25,14 +25,14 @@ export async function loadFactsheet(path: string, view: View, signal?: AbortSign
     const expected = parts[0] === "district" || parts[0] === "jila-panchayat" ? 2 : parts[0] === "block" ? 3 : 4;
     if (!type || parts.length !== expected || parts.some((part) => !part)) {
       throw new PrapatraApiError(parts[0] === "gp" ? 409 : 400, parts[0] === "gp" ? "HIERARCHY_UNAVAILABLE" : "BAD_REQUEST",
-        parts[0] === "gp" ? "This legacy village link requires a verified API parent relationship. Open the Gram Panchayat by its API ID in the explorer." : "Invalid factsheet location.");
+        parts[0] === "gp" ? "This Gram Panchayat could not be identified from the link. Find it again using the location explorer." : "This factsheet link is invalid. Find the location again using the location explorer.");
     }
     const district = districtName(parts[1]);
     scope = { path, district, types: [type], view };
     if (parts[0] === "block" || parts[0] === "nagar-nikay") {
       const directory = await fetchAllPrapatraData(type, { district, forms: [1], lang: "both", pageSize: 200 }, signal);
       const resolved = resolveApiLocation(buildApiLocationIndex([directory]), path);
-      if (resolved.kind !== "entity") throw new PrapatraApiError(404, "NOT_FOUND", resolved.kind === "unavailable" ? resolved.message : "This legacy location could not be resolved.");
+      if (resolved.kind !== "entity") throw new PrapatraApiError(404, "NOT_FOUND", resolved.kind === "unavailable" ? resolved.message : "This location could not be identified. Find it again using the location explorer.");
       scope = { path, target: { entityType: type, entityId: resolved.location.entity.entityId }, types: [type], view: type === "nagar-nikay" ? "urban" : "rural" };
     }
   }
@@ -40,6 +40,6 @@ export async function loadFactsheet(path: string, view: View, signal?: AbortSign
   const responses = await Promise.all(scope.types.map((type) => fetchAllPrapatraData(type, {
     district: scope.district, entityId: scope.target?.entityId, forms: scope.forms, lang: "both", includeZero: true, pageSize: 200,
   }, signal)));
-  if (responses.every((response) => response.data.length === 0)) throw new PrapatraApiError(404, "NOT_FOUND", "No department submission was returned for this location.");
+  if (responses.every((response) => response.data.length === 0)) throw new PrapatraApiError(404, "NOT_FOUND", "No department records were found for this location.");
   return buildFactsheetData(scope, responses);
 }

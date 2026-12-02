@@ -5,7 +5,7 @@ const base: Tbl[] = [
     "id": "Nagar Nigam-nagar-nikay-form-1",
     "title": "Nagar Nigam / Basic details",
     "cat": "Demography & Profile",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 1 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 1 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 1)",
     "unit": "₹ lakh",
     "cols": [
@@ -99,13 +99,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-5",
     "title": "Nagar Nigam / Income and grants",
     "cat": "Revenue & Receipts",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 5 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 5 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 5)",
     "unit": "₹ lakh",
     "cols": [
@@ -198,13 +198,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-6",
     "title": "Nagar Nigam / Scheme funds",
     "cat": "Government Schemes",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 6 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 6 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 6)",
     "unit": "₹ lakh",
     "cols": [
@@ -241,13 +241,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. Five-year comparison: '-' means information is unavailable for that period; no values are estimated. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-7",
     "title": "Nagar Nigam / Essential services expenditure",
     "cat": "Expenditure & Utilisation",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 7 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 7 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 7)",
     "unit": "₹ lakh",
     "cols": [
@@ -280,13 +280,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Totals are matched to the reporting year in each source row. '-' indicates a period not supplied by the source; no values are estimated. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. Figures are shown for their reported year. '-' means information is unavailable for that period; no values are estimated. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-10",
     "title": "Nagar Nigam / Roads",
     "cat": "Infrastructure & Services",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 10 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 10 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 10)",
     "unit": "₹ lakh",
     "cols": [
@@ -365,13 +365,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. Five-year comparison: '-' means information is unavailable for that period; no values are estimated. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-11",
     "title": "Nagar Nigam / Staffing",
     "cat": "Human Resources",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 11 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 11 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 11)",
     "unit": "₹ lakh",
     "cols": [
@@ -438,13 +438,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. Five-year comparison: '-' means information is unavailable for that period; no values are estimated. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-13",
     "title": "Nagar Nigam / Outstanding payments",
     "cat": "Liabilities & Assets",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 13 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 13 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 13)",
     "unit": "₹ lakh",
     "cols": [
@@ -494,13 +494,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-14",
     "title": "Nagar Nigam / Water supply",
     "cat": "Infrastructure & Services",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 14 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 14 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 14)",
     "unit": "₹ lakh",
     "cols": [
@@ -579,13 +579,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. Five-year comparison: '-' means information is unavailable for that period; no values are estimated. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-16",
     "title": "Nagar Nigam / Immovable assets",
     "cat": "Liabilities & Assets",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 16 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 16 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 16)",
     "unit": "₹ lakh",
     "cols": [
@@ -652,13 +652,13 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. Five-year comparison: '-' means information is unavailable for that period; no values are estimated. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-nagar-nikay-form-19",
     "title": "Nagar Nigam / Waste and sewerage",
     "cat": "Infrastructure & Services",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 19 / reporting bodies 1/1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 19 / reporting bodies 1/1",
     "sourceLabel": "Nagar Nikay (Form 19)",
     "unit": "₹ lakh",
     "cols": [
@@ -713,7 +713,7 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed."
+    "note": "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components. This blank format shows the sections for each local-body type. Figures and reporting counts are not included."
   },
   {
     "id": "Nagar Nigam-calculated",
@@ -779,7 +779,7 @@ const base: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Only bodies reporting both components enter each ratio. Coverage is shown against API-listed eligible bodies. Expenditure / receipts is not available-fund utilisation. Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed.",
+    "note": "Each percentage includes only local bodies reporting both amounts used in its calculation. Brackets [n/total] show these bodies out of the eligible bodies in the department list. Spending as a percentage of receipts is not the share of all available funds spent. This blank format shows the sections for each local-body type. Figures and reporting counts are not included.",
     "contexts": [
       "",
       "",

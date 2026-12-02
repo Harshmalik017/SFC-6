@@ -9,6 +9,83 @@ const { fetchAllPrapatraData } = loadTs("src/lib/api/prapatra-client.ts");
 const { csvText } = loadTs("src/lib/domain/exports.ts");
 const { filtersFromQuery, queryFor } = loadTs("src/features/reports/filters.ts");
 const { parsePrapatraResponse } = loadTs("src/lib/api/prapatra-types.ts");
+const { apiConfig } = loadTs("src/lib/api/config.ts");
+const { reportApiFailure, PrapatraApiError } = loadTs("src/lib/api/errors.ts");
+
+test("handled department failures warn without triggering a console error and retain the visitor notice", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const error = t.mock.method(console, "error", () => {});
+  const failure = reportApiFailure(new PrapatraApiError(503, "API_NOT_CONFIGURED", "Contact the portal administrator.", 30), "State explorer");
+  assert.deepEqual(failure, { status: 503, code: "API_NOT_CONFIGURED", message: "Contact the portal administrator.", retryAfterSeconds: 30 });
+  assert.equal(error.mock.callCount(), 0);
+  assert.deepEqual(warn.mock.calls[0].arguments, ["Department request unavailable", { scope: "State explorer", status: 503, code: "API_NOT_CONFIGURED" }]);
+  const unexpected = reportApiFailure(new Error("private diagnostic detail"), "State explorer");
+  assert.equal(unexpected.code, "INVALID_RESPONSE");
+  assert.equal(error.mock.callCount(), 1);
+  assert.doesNotMatch(JSON.stringify(error.mock.calls[0].arguments), /private diagnostic detail/);
+});
+
+test("configuration failures give administrator guidance without exposing configuration diagnostics", () => {
+  const keys = ["SFC_API_BASE_URL", "SFC_API_TOKEN", "SFC_API_TIMEOUT_MS"];
+  const previous = keys.map((key) => process.env[key]);
+  try {
+    delete process.env.SFC_API_TOKEN;
+    assert.throws(() => apiConfig(), (error) => error.status === 503 && error.code === "API_NOT_CONFIGURED" &&
+      error.message === "Department API access is not configured. Contact the portal administrator.");
+    process.env.SFC_API_TOKEN = "test-only";
+    process.env.SFC_API_BASE_URL = "not-a-url";
+    const invalid = (error) => error.status === 503 && error.code === "API_CONFIGURATION_INVALID" &&
+      /Contact the portal administrator/.test(error.message) && !/SFC_|HTTPS|integer/.test(error.message);
+    assert.throws(() => apiConfig(), invalid);
+    process.env.SFC_API_BASE_URL = "http://example.invalid";
+    assert.throws(() => apiConfig(), invalid);
+    process.env.SFC_API_BASE_URL = "https://example.invalid";
+    process.env.SFC_API_TIMEOUT_MS = "-1";
+    assert.throws(() => apiConfig(), invalid);
+  } finally {
+    keys.forEach((key, index) => {
+      if (previous[index] === undefined) delete process.env[key]; else process.env[key] = previous[index];
+    });
+  }
+});
+
+test("invalid report fields use visible labels and malformed links give a recovery action", () => {
+  for (const [query, message] of [
+    ["fy=2024-27", /financial year such as 2024-25/],
+    ["forms=0", /form numbers between 1 and 12/],
+    ["lang=unknown", /Hindi, English or both/],
+    ["updatedSince=yesterday", /Updated Since/],
+    ["pageSize=201", /Open Reports and select your filters again/],
+    ["unknown=value", /Open Reports and select your filters again/],
+  ]) {
+    assert.throws(() => parsePrapatraQuery("gram-panchayat", new URLSearchParams(query)),
+      (error) => error.status === 400 && error.code === "BAD_REQUEST" && message.test(error.message));
+  }
+});
+
+test("service failures keep authorization and availability statuses with actionable public messages", async () => {
+  const previous = { fetch: globalThis.fetch, base: process.env.SFC_API_BASE_URL, token: process.env.SFC_API_TOKEN };
+  process.env.SFC_API_BASE_URL = "https://public-errors.invalid";
+  process.env.SFC_API_TOKEN = "test-only";
+  try {
+    for (const [status, code, message] of [
+      [401, "UNAUTHENTICATED", /expired.*Contact the portal administrator/],
+      [403, "FORBIDDEN", /restricted.*Contact the portal administrator/],
+      [404, "NOT_FOUND", /No department records/],
+      [500, "API_ERROR", /temporarily unavailable.*try again/],
+    ]) {
+      globalThis.fetch = async () => new Response(null, { status });
+      await assert.rejects(() => fetchPrapatraPage("gram-panchayat", { entityId: String(status) }),
+        (error) => error.status === (status === 500 ? 502 : status) && error.code === code &&
+          message.test(error.message) && !/API|status \d/.test(error.message));
+    }
+  } finally {
+    globalThis.fetch = previous.fetch;
+    for (const [key, value] of [["SFC_API_BASE_URL", previous.base], ["SFC_API_TOKEN", previous.token]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
+});
 
 test("query validation rejects silent boolean coercion, invalid forms, years, and foreign filters", () => {
   for (const query of ["includeZero=banana", "forms=0", "forms=13", "fy=2024-27", "pageSize=201", "nikayType=NAGAR_NIGAM", "updatedSince=yesterday"]) {

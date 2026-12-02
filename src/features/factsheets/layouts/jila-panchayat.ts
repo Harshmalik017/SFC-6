@@ -5,7 +5,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-1",
     "title": "Basic details",
     "cat": "Demography & Profile",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 1",
+    "src": "Department Prapatra records / Zila Panchayat / Form 1",
     "sourceLabel": "Zila Panchayat (Form 1)",
     "unit": "Mixed units",
     "cols": [
@@ -105,7 +105,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-3",
     "title": "Income and funds received",
     "cat": "Revenue & Receipts",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 3",
+    "src": "Department Prapatra records / Zila Panchayat / Form 3",
     "sourceLabel": "Zila Panchayat (Form 3)",
     "unit": "₹",
     "cols": [
@@ -217,7 +217,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-4",
     "title": "Expenditure",
     "cat": "Expenditure & Utilisation",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 4",
+    "src": "Department Prapatra records / Zila Panchayat / Form 4",
     "sourceLabel": "Zila Panchayat (Form 4)",
     "unit": "₹",
     "cols": [
@@ -315,7 +315,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-5",
     "title": "Key schemes",
     "cat": "Government Schemes",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 5",
+    "src": "Department Prapatra records / Zila Panchayat / Form 5",
     "sourceLabel": "Zila Panchayat (Form 5)",
     "unit": "₹",
     "cols": [
@@ -429,7 +429,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-6",
     "title": "Infrastructure",
     "cat": "Infrastructure & Services",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 6",
+    "src": "Department Prapatra records / Zila Panchayat / Form 6",
     "sourceLabel": "Zila Panchayat (Form 6)",
     "unit": "Mixed units",
     "cols": [
@@ -499,7 +499,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-7",
     "title": "Staffing",
     "cat": "Human Resources",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 7",
+    "src": "Department Prapatra records / Zila Panchayat / Form 7",
     "sourceLabel": "Zila Panchayat (Form 7)",
     "unit": "Mixed units",
     "cols": [
@@ -571,7 +571,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-8",
     "title": "Outstanding payments",
     "cat": "Liabilities & Assets",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 8",
+    "src": "Department Prapatra records / Zila Panchayat / Form 8",
     "sourceLabel": "Zila Panchayat (Form 8)",
     "unit": "₹",
     "cols": [
@@ -621,7 +621,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-9",
     "title": "Asset details",
     "cat": "Liabilities & Assets",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 9",
+    "src": "Department Prapatra records / Zila Panchayat / Form 9",
     "sourceLabel": "Zila Panchayat (Form 9)",
     "unit": "Mixed units",
     "cols": [
@@ -657,7 +657,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-10",
     "title": "State Finance Commission grants",
     "cat": "Grants (SFC / CFC)",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 10",
+    "src": "Department Prapatra records / Zila Panchayat / Form 10",
     "sourceLabel": "Zila Panchayat (Form 10)",
     "unit": "₹",
     "cols": [
@@ -727,7 +727,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-form-11",
     "title": "Central Finance Commission grants",
     "cat": "Grants (SFC / CFC)",
-    "src": "SFC Prapatra API / Zila Panchayat / Form 11",
+    "src": "Department Prapatra records / Zila Panchayat / Form 11",
     "sourceLabel": "Zila Panchayat (Form 11)",
     "unit": "₹",
     "cols": [
@@ -797,7 +797,7 @@ const tables: Tbl[] = [
     "id": "jila-panchayat-calculated",
     "title": "Key financial percentages",
     "cat": "Revenue & Receipts",
-    "src": "Calculated from uniquely identified API source rows",
+    "src": "Calculated from department form entries",
     "unit": "%",
     "cols": [
       "2020-21",
@@ -896,7 +896,7 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Each percentage is its stated numerator / denominator x 100. Unavailable means a required numeric value is missing or the denominator is not positive. Expenditure / receipts is not available-fund utilisation; opening balances can make it exceed 100%.",
+    "note": "Each percentage is calculated using the amounts shown in Calculation details. It is unavailable when an amount is missing or the amount divided by is zero or negative. Spending as a percentage of receipts is not the share of all available funds spent; opening balances can make it exceed 100%.",
     "contexts": [
       "",
       "",

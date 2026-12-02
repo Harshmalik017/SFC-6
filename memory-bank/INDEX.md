@@ -12,4 +12,4 @@ Read this index first, then only the documents relevant to the task. Do not load
 - [Change log](CHANGE_LOG.md): actual changes, not current requirements.
 
 ## Modules
-[Home](modules/home.md) · [Locations](modules/locations.md) · [Factsheets](modules/factsheets.md) · [Factsheet formats](modules/factsheet-formats.md) · [Reports](modules/reports.md) · [Data quality](modules/data-quality.md) · [Shared UI](modules/shared-ui.md) · [Tier pages](modules/tier-pages.md) · [Geography](modules/geography.md) · [About](modules/about.md)
+[Home](modules/home.md) · [Locations](modules/locations.md) · [Factsheets](modules/factsheets.md) · [Factsheet formats](modules/factsheet-formats.md) · [Reports](modules/reports.md) · [Data quality](modules/data-quality.md) · [Shared UI](modules/shared-ui.md) · [Tier pages](modules/tier-pages.md)

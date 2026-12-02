@@ -27,8 +27,8 @@ export function queryFor(filters: Filters, cursor?: string) {
 export function filtersFromQuery(search: string) {
   const params = new URLSearchParams(search);
   const entityType = params.get("entityType") ?? INITIAL_FILTERS.entityType;
-  if (params.getAll("entityType").length > 1) throw new PrapatraApiError(400, "BAD_REQUEST", "Supply entityType only once.");
-  if (!isEntityId(entityType)) throw new PrapatraApiError(400, "BAD_REQUEST", "Unknown report entity type.");
+  if (params.getAll("entityType").length > 1) throw new PrapatraApiError(400, "BAD_REQUEST", "This report link is invalid. Open Reports and select your filters again.");
+  if (!isEntityId(entityType)) throw new PrapatraApiError(400, "BAD_REQUEST", "Select a valid local body type.");
   params.delete("entityType");
   const query = parsePrapatraQuery(entityType, params);
   const updatedSince = query.updatedSince

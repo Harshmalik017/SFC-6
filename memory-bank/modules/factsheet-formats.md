@@ -1,5 +1,5 @@
 # Factsheet formats
-Shown on `/reports`; `/formats` retains its existing redirect.
+Shown on `/reports`; the standalone `/formats` redirect route has been removed.
 
 Seven variants: State Rural/Urban, District Rural/Urban, Block, GP and individual NN.
 Only the selected format's presentation tables load when its dialog opens. The shared table/filter/PDF path preserves appearance and all selected indicators.

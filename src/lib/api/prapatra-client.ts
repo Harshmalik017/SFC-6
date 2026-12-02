@@ -25,13 +25,13 @@ function expire() {
 
 function upstreamError(response: Response) {
   const messages: Record<number, [string, string]> = {
-    400: ["UPSTREAM_BAD_REQUEST", "The department API rejected these filters. Check the selection and retry."],
-    401: ["UNAUTHENTICATED", "Department API access has expired. Contact the portal administrator."],
-    403: ["FORBIDDEN", "The department API does not permit access to this selection."],
-    404: ["NOT_FOUND", "No department submission was found for this selection."],
-    429: ["RATE_LIMITED", "The department API is busy. Wait before retrying."],
+    400: ["UPSTREAM_BAD_REQUEST", "These search options could not be applied. Check your selection and try again."],
+    401: ["UNAUTHENTICATED", "Access to department records has expired. Contact the portal administrator."],
+    403: ["FORBIDDEN", "Access to these records is restricted. Contact the portal administrator."],
+    404: ["NOT_FOUND", "No department records were found for this selection."],
+    429: ["RATE_LIMITED", "Department records are temporarily unavailable. Please try again shortly."],
   };
-  const [code, message] = messages[response.status] ?? ["API_ERROR", `The department API request failed with status ${response.status}. Please retry.`];
+  const [code, message] = messages[response.status] ?? ["API_ERROR", "Department records are temporarily unavailable. Please try again shortly."];
   const raw = response.headers.get("retry-after");
   const seconds = raw === null ? undefined : /^\d+$/.test(raw) ? Number(raw) : Math.ceil((Date.parse(raw) - Date.now()) / 1000);
   return new PrapatraApiError(response.status >= 500 ? 502 : response.status, code, message, seconds !== undefined && Number.isFinite(seconds) ? Math.max(1, seconds) : undefined);
@@ -82,18 +82,18 @@ export async function fetchPrapatraPage(
         try {
           value = parsePrapatraResponse(await response.json());
         } catch {
-          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The department API returned an invalid response. Please retry or contact the administrator.");
+          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The department records could not be displayed correctly. Try again or contact the portal administrator.");
         }
         if (value.entityType !== type || value.data.some(({ entity }) =>
           (validated.entityId && !(Array.isArray(validated.entityId) ? validated.entityId : [validated.entityId]).includes(entity.entityId)) ||
           (validated.district && entity.district.toLocaleLowerCase() !== validated.district.toLocaleLowerCase()))) {
-          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The department API returned records outside the requested selection.");
+          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The records received do not match your selection. Try again or contact the portal administrator.");
         }
         if (validated.forms && value.data.some(({ forms }) => forms.some((form) => !validated.forms?.includes(form.formNo)))) {
-          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The department API returned forms outside the requested selection.");
+          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The forms received do not match your selection. Try again or contact the portal administrator.");
         }
         if (validated.nikayType && value.data.some(({ entity }) => entity.nikayType !== validated.nikayType)) {
-          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The department API returned a different Nagar Nikay classification.");
+          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The records received do not match the selected Nagar Nikay type. Try again or contact the portal administrator.");
         }
         const bytes = Buffer.byteLength(JSON.stringify(value));
         if (config.cacheTtlMs > 0 && bytes <= MAX_CACHE_BYTES) {
@@ -107,8 +107,8 @@ export async function fetchPrapatraPage(
     } catch (error) {
       if (error instanceof PrapatraApiError) throw error;
       if (signal?.aborted) throw new PrapatraApiError(408, "REQUEST_ABORTED", "This request was cancelled. Retry if the data is still needed.");
-      if (budget.aborted) throw new PrapatraApiError(504, "API_TIMEOUT", "The department API took too long to respond. Please retry.");
-      throw new PrapatraApiError(502, "NETWORK_ERROR", "The department API could not be reached. Please retry.");
+      if (budget.aborted) throw new PrapatraApiError(504, "API_TIMEOUT", "The records took too long to load. Please try again.");
+      throw new PrapatraApiError(502, "NETWORK_ERROR", "Unable to connect to department records. Please try again.");
     }
   };
   activeRequests += 1;
@@ -127,22 +127,22 @@ export async function fetchAllPrapatraData(
   query: Omit<PrapatraQuery, "cursor">,
   signal?: AbortSignal,
 ): Promise<PrapatraResponse> {
-  if (!query.district && !query.entityId) throw new PrapatraApiError(400, "SCOPE_REQUIRED", "Complete pagination requires a selected district or entity.");
+  if (!query.district && !query.entityId) throw new PrapatraApiError(400, "SCOPE_REQUIRED", "Select a district or local body first.");
   const budget = AbortSignal.timeout(60_000);
   const activeSignal = signal ? AbortSignal.any([signal, budget]) : budget;
   const responses: PrapatraResponse[] = [];
   const seen = new Set<string>();
   let cursor: string | undefined;
   do {
-    if (cursor && seen.has(cursor)) throw new PrapatraApiError(502, "INVALID_CURSOR", "The department API repeated a pagination cursor.");
+    if (cursor && seen.has(cursor)) throw new PrapatraApiError(502, "INVALID_CURSOR", "The full set of records could not be loaded. Please try again.");
     if (cursor) seen.add(cursor);
-    if (seen.size >= 1000) throw new PrapatraApiError(502, "PAGINATION_LIMIT", "This selection exceeded the safe pagination limit. No partial total has been shown.");
-    if (budget.aborted) throw new PrapatraApiError(504, "API_TIMEOUT", "The selected aggregate exceeded its request budget. No partial total has been shown.");
+    if (seen.size >= 1000) throw new PrapatraApiError(502, "PAGINATION_LIMIT", "Too many records were selected. Narrow your selection and try again.");
+    if (budget.aborted) throw new PrapatraApiError(504, "API_TIMEOUT", "The records took too long to load. Please try again.");
     let response: PrapatraResponse;
     try {
       response = await fetchPrapatraPage(type, { ...query, cursor }, activeSignal);
     } catch (error) {
-      if (budget.aborted) throw new PrapatraApiError(504, "API_TIMEOUT", "The selected aggregate exceeded its request budget. No partial total has been shown.");
+      if (budget.aborted) throw new PrapatraApiError(504, "API_TIMEOUT", "The records took too long to load. Please try again.");
       throw error;
     }
     responses.push(response);

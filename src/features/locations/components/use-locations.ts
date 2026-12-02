@@ -33,7 +33,7 @@ export function useLocations(initialIndex?: ApiLocationIndex, initialError?: Api
         const previous = indexRef.current;
         const locations = cursor && previous ? [...previous.locations, ...next.locations] : next.locations;
         if (new Set(locations.map((location) => location.path)).size !== locations.length) {
-          throw new PrapatraApiError(502, "DUPLICATE_ID", "Duplicate API identities were returned across pages. Reload the list.");
+          throw new PrapatraApiError(502, "DUPLICATE_ID", "A local-body record appears more than once in the list. Reload the list.");
         }
         const merged = { ...next, locations, districts: [...new Set([...(cursor ? previous?.districts ?? [] : []), ...next.districts])] };
         indexRef.current = merged;

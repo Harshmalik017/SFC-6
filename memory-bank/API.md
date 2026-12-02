@@ -28,6 +28,6 @@ Preserve row context, ordered/grouped columns, source units, notes/totals/checks
 Errors use `{ error: { status, code, message, retryAfterSeconds? } }`. Invalid inputs are 400; absent configuration 503; upstream validation/network failures 502; timeouts 504. Authorization/not-found/rate-limit states remain explicit.
 
 ## Required backend additions: not implemented endpoints
-Complete paginated/searchable directories including non-reporters; stable district IDs and aliases; verified GP parent KP IDs; complete classifications; versioned bilingual blank schemas/stable field IDs; lightweight catalog/count metadata; State summary totals. Historical printed-page navigation additionally requires API page mappings.
+Complete paginated/searchable directories including non-reporters; stable district IDs and aliases; verified GP parent KP IDs; complete classifications, active status and boundary/rename effective dates; versioned bilingual blank schemas/stable field IDs; lightweight catalog/count metadata; State summary totals. Historical printed-page navigation additionally requires API page mappings.
 
 Do not invent these endpoint URLs or infer IDs/parents. An optional parentEntityId is honored only when actually returned. Until provided, legacy GP-parent resolution and complete schema/State-summary parity remain unavailable.

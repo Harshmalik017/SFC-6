@@ -14,10 +14,10 @@ export default async function TierPage({ params: pendingParams }: { params: Prom
   const t = TIERS.find((x) => x.slug === canonical); if (!t) notFound();
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3"><LevelIcon k={t.icon} className="h-9 w-9 text-orange-600" /><div><h1 className="text-2xl font-bold text-amber-950">{t.name}</h1><p className="text-sm text-amber-900/65">{t.blurb} Source values keep their declared units; years {YEARS[0]} to {YEARS[4]}.</p></div></div>
-      <Card><CardHeader><CardTitle as="h2">Department API data</CardTitle><CardDescription>Financial trends are built only from API values. Placeholder charts are not displayed.</CardDescription></CardHeader><CardContent><Button asChild variant="accent"><Link prefetch={false} href="/reports">Open Department Prapatra browser</Link></Button></CardContent></Card>
-      <Card><CardHeader><CardTitle as="h2">Form sections to be analysed</CardTitle><CardDescription>Each section becomes a drill-down module once data is loaded.</CardDescription></CardHeader><CardContent><ul className="grid gap-2 sm:grid-cols-2">{t.sections.map((s, i) => <li key={s} className="flex items-center gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-orange-600" />{i + 1}. {s}</li>)}</ul></CardContent></Card>
-      <p className="flex items-center gap-2 text-sm text-muted-foreground"><Database className="h-4 w-4" /> Department filters are available in the Prapatra browser.</p>
+      <div className="flex items-center gap-3"><LevelIcon k={t.icon} className="h-9 w-9 text-orange-600" /><div><h1 className="text-2xl font-bold text-amber-950">{t.name}</h1><p className="text-sm text-amber-900/65">{t.blurb} Reporting years: {YEARS[0]} to {YEARS[4]}. Figures use the units shown in each form.</p></div></div>
+      <Card><CardHeader><CardTitle as="h2">Department Records</CardTitle><CardDescription>View available financial information in Reports.</CardDescription></CardHeader><CardContent><Button asChild variant="accent"><Link prefetch={false} href="/reports">View Reports</Link></Button></CardContent></Card>
+      <Card><CardHeader><CardTitle as="h2">Information Covered by the Forms</CardTitle></CardHeader><CardContent><ul className="grid gap-2 sm:grid-cols-2">{t.sections.map((s, i) => <li key={s} className="flex items-center gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-orange-600" />{i + 1}. {s}</li>)}</ul></CardContent></Card>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground"><Database className="h-4 w-4" /> Use the filters in Reports to find a local body or form.</p>
     </div>
   );
 }

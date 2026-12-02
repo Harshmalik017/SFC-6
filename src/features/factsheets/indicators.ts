@@ -165,7 +165,7 @@ export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
           const value = index === undefined ? "-" : table.data?.[index]?.[totalColumn.index] ?? "Not reported";
           return value === "Not loaded" ? "-" : value;
         })],
-        note: [table.note, "Totals are matched to the reporting year in each source row. '-' indicates a period not supplied by the source; no values are estimated."].filter(Boolean).join(" "),
+        note: [table.note, "Figures are shown for their reported year. '-' means information is unavailable for that period; no values are estimated."].filter(Boolean).join(" "),
       }];
     }
     return [{
@@ -188,8 +188,8 @@ export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
       ],
       note: [
         table.note,
-        ...(missing.length ? ["Some selected indicators were not returned under their expected source labels."] : []),
-        ...(columns.some((column) => column.index < 0) ? ["Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated."] : []),
+        ...(missing.length ? ["Some selected indicators could not be matched to the department's form labels and are shown as not reported."] : []),
+        ...(columns.some((column) => column.index < 0) ? ["Five-year comparison: '-' means information is unavailable for that period; no values are estimated."] : []),
       ].filter(Boolean).join(" ") || undefined,
     }];
   });
@@ -217,7 +217,7 @@ export function districtTemplates(view: "rural" | "urban", definitions: Prapatra
     }], 1, group);
     return compactTables(type, format.tables).map((table) => ({
       ...table, data: table.rows.map(() => table.cols.map(() => "-")),
-      note: `${table.note ?? ""} Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed.`,
+      note: `${table.note ?? ""} This blank format shows the sections for each local-body type. Figures and reporting counts are not included.`,
     }));
   });
 }
@@ -267,12 +267,12 @@ export function calculatedTables(type: EntityId, forms: PrapatraForm[]): Tbl[] {
     const columns = headerColumns(financial[0].total.form, "en");
     tables.push({
       id: `${type}-calculated`, title: "Key financial percentages", cat: "Revenue & Receipts",
-      src: "Calculated from uniquely identified API source rows", unit: "%", cols: columns.map((column) => column.label),
+      src: "Calculated from department form entries", unit: "%", cols: columns.map((column) => column.label),
       sourceLabel: formSourceLabel(type, financial.flatMap(({ source, total }) => [source.form.formNo, total.form.formNo])),
       columnKeys: columns.map((column) => column.key),
       rows: financial.map(({ name, source, total }): Row => [name, "%", `Form ${source.form.formNo}: ${label(source.item)}`, `Form ${total.form.formNo}: ${label(total.item)}`]),
       data: financial.map(({ source, total }) => columns.map((column) => ratio(monetaryValue(source.form, source.item, column.key), monetaryValue(total.form, total.item, column.key)))),
-      note: "Each percentage is its stated numerator / denominator x 100. Unavailable means a required numeric value is missing or the denominator is not positive. Expenditure / receipts is not available-fund utilisation; opening balances can make it exceed 100%.",
+      note: "Each percentage is calculated using the amounts shown in Calculation details. It is unavailable when an amount is missing or the amount divided by is zero or negative. Spending as a percentage of receipts is not the share of all available funds spent; opening balances can make it exceed 100%.",
     });
   }
   for (const form of forms) {
@@ -283,13 +283,13 @@ export function calculatedTables(type: EntityId, forms: PrapatraForm[]): Tbl[] {
     if (!pairs.length) continue;
     tables.push({
       id: `${type}-form-${form.formNo}-ratios`, title: `Form ${form.formNo}: expenditure / receipts (%)`,
-      cat: formCategory(type, form.formNo), src: `SFC Prapatra API / Form ${form.formNo} / received and used columns`,
+      cat: formCategory(type, form.formNo), src: `Department Prapatra records / Form ${form.formNo} / funds received and spent`,
       sourceLabel: formSourceLabel(type, [form.formNo]),
       unit: "%", cols: pairs.map((pair) => pair.received.key.replace(/\.received$/, "")),
       rows: form.items.map((item, index): Row => [`${index + 1}. ${label(item)}`, "%", `Form ${form.formNo}, row ${index + 1}: used`, `Form ${form.formNo}, row ${index + 1}: received`]),
       contexts: form.items.map(context),
       data: form.items.map((item) => pairs.map(({ received, used }) => ratio(monetaryValue(form, item, used!.key), monetaryValue(form, item, received.key)))),
-      note: "Current-period expenditure / receipts, not allocation or available-fund utilisation. Opening balances, interest and refunds are not assumed.",
+      note: "Spending as a percentage of receipts for the same period, not of allocated or total available funds. The calculation does not assume opening balances, interest or refunds.",
     });
   }
   return tables;
@@ -307,7 +307,7 @@ export function validateBody(data: PrapatraEntityData, expected?: number[]) {
     }
   }
   const missing = (expected ?? Array.from({ length: ENTITY_DOMAINS[data.entity.entityType].formCount }, (_, index) => index + 1)).filter((number) => !seen.has(number));
-  if (missing.length) warnings.push(`${data.entity.name}: forms not returned: ${missing.join(", ")}.`);
+  if (missing.length) warnings.push(`${data.entity.name}: forms unavailable: ${missing.join(", ")}.`);
   return warnings;
 }
 
@@ -320,7 +320,7 @@ export function bodyTables(data: PrapatraEntityData, definitions: PrapatraForm[]
     return {
       ...table,
       data: table.data?.map((row) => row.map(() => "Not reported")),
-      note: "This form was not returned by the API. Only its field definitions are shown; no sample values are used.",
+      note: "Department information is unavailable for this form. Only the blank form fields are shown.",
     };
   });
   return [
@@ -344,12 +344,12 @@ export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], el
     const reference = reported[0];
     const table = formTable(type, reference, true);
     const compatible = reported.filter((form) => schema(form) === schema(reference));
-    if (compatible.length !== reported.length) warnings.push(`${group}, Form ${number}: incompatible schemas excluded from sums; inspect individual body factsheets.`);
+    if (compatible.length !== reported.length) warnings.push(`${group}, Form ${number}: some records use different form layouts and are excluded from these totals. View individual local-body reports for their figures.`);
     const columns = headerColumns(reference, "en");
     return {
       ...table, id: `${group}-${table.id}`, title: `${group} / ${table.title}`,
       src: `${table.src} / reporting bodies ${reported.length}/${eligible}`,
-      note: "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components.",
+      note: "Totals combine comparable figures only within this local-body type, not across levels of government. Amounts are in INR lakh; other figures use the units shown. Brackets [n/total] show how many eligible local bodies in the department list reported each value. Rates, percentages and fields that cannot be combined must be viewed in individual reports. Yes/No counts reflect reported answers, not a verified list of bodies due for audit. Subtotals are not added again to their components.",
       data: table.rows.map((_, rowIndex) => columns.map((column) => {
         const item = reference.items[rowIndex];
         if (!item) return "Body-level only";
@@ -405,7 +405,7 @@ export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], el
         });
         return `${ratio(pairs.length ? pairs.reduce((sum, pair) => sum + pair.numerator, 0) : undefined, pairs.length ? pairs.reduce((sum, pair) => sum + pair.denominator, 0) : undefined)} [${pairs.length}/${eligible}]`;
       })),
-      note: "Only bodies reporting both components enter each ratio. Coverage is shown against API-listed eligible bodies. Expenditure / receipts is not available-fund utilisation.",
+      note: "Each percentage includes only local bodies reporting both amounts used in its calculation. Brackets [n/total] show these bodies out of the eligible bodies in the department list. Spending as a percentage of receipts is not the share of all available funds spent.",
     });
   }
   return { tables, warnings };

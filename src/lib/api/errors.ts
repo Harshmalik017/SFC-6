@@ -29,8 +29,16 @@ export function apiFailure(cause: unknown): ApiFailure {
   return {
     status: 502,
     code: "INVALID_RESPONSE",
-    message: "Department data could not be validated. Retry or contact the portal administrator.",
+    message: "The department records could not be displayed correctly. Try again or contact the portal administrator.",
   };
+}
+
+export function reportApiFailure(cause: unknown, scope: string): ApiFailure {
+  const error = apiFailure(cause);
+  const details = { scope, status: error.status, code: error.code };
+  if (cause instanceof PrapatraApiError) console.warn("Department request unavailable", details);
+  else console.error("Department request failed", details);
+  return error;
 }
 
 export function readApiFailure(body: unknown, status: number): ApiFailure {

@@ -1,9 +1,0 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-export default function Geography() {
-  return <div className="space-y-6"><header><h1 className="text-2xl font-bold">Geography</h1><p className="mt-2 text-sm">API identities, explicit reporting coverage and verified relationships.</p></header>
-    <Card><CardHeader><CardTitle as="h2">Navigation hierarchy</CardTitle></CardHeader><CardContent className="space-y-2 text-sm"><p>Rural: District → Kshetra Panchayat → Gram Panchayat, when the API supplies a verified parent link.</p><p>Urban: District → Nagar Nikay classification → Individual local body.</p><p>Rural District factsheets describe the Zila Panchayat&apos;s own accounts, not summed Block or village accounts.</p></CardContent></Card>
-    <Card><CardHeader><CardTitle as="h2">API authority and coverage</CardTitle></CardHeader><CardContent className="space-y-2 text-sm"><p>Names, entity IDs, classifications and reported values come from the department API. The portal does not substitute local workbook records.</p><p>Lists are paginated API submissions, not a census of all locations. Missing parents and classifications remain unavailable or unclassified; they are not guessed.</p><p>The district map is a static visual asset with historical boundaries. Only uniquely matched API districts are enabled.</p></CardContent></Card>
-    <Card><CardHeader><CardTitle as="h2">Required department capabilities</CardTitle></CardHeader><CardContent><ul className="list-inside list-disc space-y-2 text-sm"><li>A complete paginated location directory, including non-reporting bodies.</li><li>Stable district/body identifiers, verified GP-to-KP relationships and legacy aliases.</li><li>Complete classifications, active status and boundary/rename effective dates.</li><li>Versioned blank-form schemas and lightweight coverage/State summaries.</li></ul></CardContent></Card>
-  </div>;
-}

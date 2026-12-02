@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, { params }: { params: Promise<{ entityType: string }> }) {
   try {
     const { entityType } = await params;
-    if (!isPrapatraEntityType(entityType)) throw new PrapatraApiError(400, "BAD_REQUEST", "Unknown form entity type.");
+    if (!isPrapatraEntityType(entityType)) throw new PrapatraApiError(400, "BAD_REQUEST", "Select a valid local body type.");
     const query = parsePrapatraQuery(entityType, new URL(request.url).searchParams);
     if (query.forms?.length !== 1) throw new PrapatraApiError(400, "BAD_REQUEST", "Select one form to inspect its fields.");
     const response = await fetchPrapatraPage(entityType, { ...query, lang: "both", includeZero: true, pageSize: 1 }, request.signal);

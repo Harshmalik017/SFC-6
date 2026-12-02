@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { apiFailure } from "./errors";
+import { reportApiFailure } from "./errors";
 
 export function errorResponse(cause: unknown, scope: string) {
-  const error = apiFailure(cause);
-  console.error("Department request failed", { scope, status: error.status, code: error.code });
+  const error = reportApiFailure(cause, scope);
   return NextResponse.json({ error }, {
     status: error.status,
     headers: {

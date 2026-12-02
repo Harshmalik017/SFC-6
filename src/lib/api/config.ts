@@ -6,7 +6,7 @@ function setting(name: string, fallback: number, maximum: number, allowZero = fa
   if (raw === undefined) return fallback;
   const value = Number(raw);
   if (!raw.trim() || !Number.isInteger(value) || value < (allowZero ? 0 : 1) || value > maximum) {
-    throw new PrapatraApiError(503, "API_CONFIGURATION_INVALID", `${name} must be ${allowZero ? "a nonnegative" : "a positive"} integer no greater than ${maximum}.`);
+    throw new PrapatraApiError(503, "API_CONFIGURATION_INVALID", "Department data access is not set up correctly. Contact the portal administrator.");
   }
   return value;
 }
@@ -15,17 +15,17 @@ export function apiConfig() {
   const base = process.env.SFC_API_BASE_URL?.trim();
   const token = process.env.SFC_API_TOKEN?.trim();
   if (!base || !token) {
-    throw new PrapatraApiError(503, "API_NOT_CONFIGURED", "Department API access is not configured. Contact the portal administrator; no local submissions have been substituted.");
+    throw new PrapatraApiError(503, "API_NOT_CONFIGURED", "Department API access is not configured. Contact the portal administrator.");
   }
   let url: URL;
   try {
     url = new URL(base);
   } catch {
-    throw new PrapatraApiError(503, "API_CONFIGURATION_INVALID", "SFC_API_BASE_URL must be a valid HTTPS URL.");
+    throw new PrapatraApiError(503, "API_CONFIGURATION_INVALID", "Department data access is not set up correctly. Contact the portal administrator.");
   }
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if ((url.protocol !== "https:" && !(local && url.protocol === "http:")) || url.username || url.password || url.search || url.hash) {
-    throw new PrapatraApiError(503, "API_CONFIGURATION_INVALID", "SFC_API_BASE_URL must use HTTPS without embedded credentials, query parameters, or a fragment.");
+    throw new PrapatraApiError(503, "API_CONFIGURATION_INVALID", "Department data access is not set up correctly. Contact the portal administrator.");
   }
   return {
     baseUrl: base.replace(/\/+$/, ""),

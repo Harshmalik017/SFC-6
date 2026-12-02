@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
-    for (const key of params.keys()) if (!["type", "district", "cursor", "nikayType"].includes(key)) throw new PrapatraApiError(400, "BAD_REQUEST", "Unsupported location filter.");
+    for (const key of params.keys()) if (!["type", "district", "cursor", "nikayType"].includes(key)) throw new PrapatraApiError(400, "BAD_REQUEST", "This location link contains an unsupported filter. Find the location again using the location explorer.");
     const type = params.get("type") ?? "jila-panchayat";
-    if (!isPrapatraEntityType(type)) throw new PrapatraApiError(400, "BAD_REQUEST", "Unknown location type.");
+    if (!isPrapatraEntityType(type)) throw new PrapatraApiError(400, "BAD_REQUEST", "Select a valid local body type.");
     const nikayType = NIKAY_TYPES.find((value) => value === params.get("nikayType"));
-    if (params.has("nikayType") && (!nikayType || type !== "nagar-nikay")) throw new PrapatraApiError(400, "BAD_REQUEST", "nikayType is only valid for a supported Nagar Nikay classification.");
+    if (params.has("nikayType") && (!nikayType || type !== "nagar-nikay")) throw new PrapatraApiError(400, "BAD_REQUEST", "Choose a Nagar Nikay local body before selecting its type.");
     const district = params.get("district")?.trim() || undefined;
     return NextResponse.json(await loadLocationPage({ type, district, nikayType, cursor: params.get("cursor") ?? undefined }, request.signal), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

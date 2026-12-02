@@ -12,6 +12,6 @@ export const TIERS = ENTITY_IDS.map((id) => ({
   slug: id,
   name: ENTITY_DOMAINS[id].label,
   icon: ENTITY_DOMAINS[id].icon,
-  blurb: `${ENTITY_DOMAINS[id].formCount} documented Prapatra forms. Reported values retain their source units.`,
+  blurb: `${ENTITY_DOMAINS[id].formCount} Prapatra form types.`,
   sections: sections[id],
 }));

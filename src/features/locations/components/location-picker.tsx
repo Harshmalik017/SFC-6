@@ -32,7 +32,7 @@ export function LocationPicker({ view, initialIndex, initialError, district, onD
   const secondOptions = view === "rural" ? [
     ...(second === "__district_gp__" ? [{ slug: "__blocks__", name: "Browse Blocks" }] : []),
     ...locations.filter(({ entity }) => entity.entityType === "kshetra-panchayat").map((location) => ({ slug: location.path, name: location.entity.name })),
-    { slug: "__district_gp__", name: "Gram Panchayats (parent block unavailable)" },
+    { slug: "__district_gp__", name: "Browse Gram Panchayats by District" },
   ] : [...NIKAY_TYPES.map((value) => ({ slug: value, name: nikayLabel(value) })), { slug: "unclassified", name: "Unclassified" }];
   const thirdOptions = locations.filter(({ entity }) => view === "rural" ? entity.entityType === "gram-panchayat" : (entity.nikayType ?? "unclassified") === second)
     .map((location) => ({ slug: location.path, name: location.entity.name }));
@@ -65,6 +65,6 @@ export function LocationPicker({ view, initialIndex, initialError, district, onD
       {cursor && <Button variant="outline" disabled={bodies.loading} onClick={() => void bodies.load(type, district, cursor, selectedNikayType)}>More locations</Button>}
       {district && <Button variant="outline" onClick={() => { selectDistrict(""); }}><RotateCcw className="h-4 w-4" aria-hidden="true" />Clear filters</Button>}
     </div>
-    <p className="mt-3 text-xs leading-relaxed text-amber-900">API submission lists are paginated and may omit non-reporting bodies. A complete directory and verified village-to-block links require additional department API fields.</p>
+    <p className="mt-3 text-xs leading-relaxed text-amber-900">Only locations available in department records are listed. Some locations or block details may be missing.</p>
   </div>;
 }

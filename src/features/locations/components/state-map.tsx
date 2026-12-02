@@ -30,7 +30,7 @@ export function StateMap({ selectedSlug = "", onSelect, view = "rural", district
           ? <span><b className="text-amber-950">{selectedDistrict.apiName}</b> selected</span>
           : hovered
             ? <b className="text-amber-950">{hovered}</b>
-            : "Map geometry is local; only uniquely matched API districts can be opened."}
+            : "Select an available district to explore its factsheet."}
       </p>
       <svg viewBox={`0 0 ${map.w} ${map.h}`} className="mx-auto h-auto w-full max-w-4xl" role="group" aria-label="Uttar Pradesh district map">
         {districts.map((district) => {
@@ -43,10 +43,10 @@ export function StateMap({ selectedSlug = "", onSelect, view = "rural", district
               d={district.d}
               tabIndex={district.apiName ? 0 : -1}
               role="button"
-              aria-label={district.apiName ? `Select ${district.apiName}` : `${district.name}: API match unavailable`}
+              aria-label={district.apiName ? `Select ${district.apiName}` : `${district.name}: district record unavailable`}
               aria-disabled={!district.apiName}
               aria-pressed={isSelected}
-              onMouseEnter={() => setHovered(district.apiName ?? `${district.name} (API match unavailable)`)}
+              onMouseEnter={() => setHovered(district.apiName ?? `${district.name} (district record unavailable)`)}
               onMouseLeave={() => setHovered(null)}
               onFocus={() => setHovered(district.apiName ?? null)}
               onBlur={() => setHovered(null)}

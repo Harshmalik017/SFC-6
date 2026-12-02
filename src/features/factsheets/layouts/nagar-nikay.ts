@@ -5,7 +5,7 @@ const tables: Tbl[] = [
     "id": "nagar-nikay-form-1",
     "title": "Basic details",
     "cat": "Demography & Profile",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 1",
+    "src": "Department Prapatra records / Nagar Nikay / Form 1",
     "sourceLabel": "Nagar Nikay (Form 1)",
     "unit": "Mixed units",
     "cols": [
@@ -104,7 +104,7 @@ const tables: Tbl[] = [
     "id": "nagar-nikay-form-5",
     "title": "Income and grants",
     "cat": "Revenue & Receipts",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 5",
+    "src": "Department Prapatra records / Nagar Nikay / Form 5",
     "sourceLabel": "Nagar Nikay (Form 5)",
     "unit": "₹",
     "cols": [
@@ -202,7 +202,7 @@ const tables: Tbl[] = [
     "id": "nagar-nikay-form-6",
     "title": "Scheme funds",
     "cat": "Government Schemes",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 6",
+    "src": "Department Prapatra records / Nagar Nikay / Form 6",
     "sourceLabel": "Nagar Nikay (Form 6)",
     "unit": "₹",
     "cols": [
@@ -239,13 +239,13 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated."
+    "note": "Five-year comparison: '-' means information is unavailable for that period; no values are estimated."
   },
   {
     "id": "nagar-nikay-form-7",
     "title": "Essential services expenditure",
     "cat": "Expenditure & Utilisation",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 7",
+    "src": "Department Prapatra records / Nagar Nikay / Form 7",
     "sourceLabel": "Nagar Nikay (Form 7)",
     "unit": "₹",
     "cols": [
@@ -278,13 +278,13 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Totals are matched to the reporting year in each source row. '-' indicates a period not supplied by the source; no values are estimated."
+    "note": "Figures are shown for their reported year. '-' means information is unavailable for that period; no values are estimated."
   },
   {
     "id": "nagar-nikay-form-10",
     "title": "Roads",
     "cat": "Infrastructure & Services",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 10",
+    "src": "Department Prapatra records / Nagar Nikay / Form 10",
     "sourceLabel": "Nagar Nikay (Form 10)",
     "unit": "Mixed units",
     "cols": [
@@ -363,13 +363,13 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated."
+    "note": "Five-year comparison: '-' means information is unavailable for that period; no values are estimated."
   },
   {
     "id": "nagar-nikay-form-11",
     "title": "Staffing",
     "cat": "Human Resources",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 11",
+    "src": "Department Prapatra records / Nagar Nikay / Form 11",
     "sourceLabel": "Nagar Nikay (Form 11)",
     "unit": "Mixed units",
     "cols": [
@@ -436,13 +436,13 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated."
+    "note": "Five-year comparison: '-' means information is unavailable for that period; no values are estimated."
   },
   {
     "id": "nagar-nikay-form-13",
     "title": "Outstanding payments",
     "cat": "Liabilities & Assets",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 13",
+    "src": "Department Prapatra records / Nagar Nikay / Form 13",
     "sourceLabel": "Nagar Nikay (Form 13)",
     "unit": "₹",
     "cols": [
@@ -497,7 +497,7 @@ const tables: Tbl[] = [
     "id": "nagar-nikay-form-14",
     "title": "Water supply",
     "cat": "Infrastructure & Services",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 14",
+    "src": "Department Prapatra records / Nagar Nikay / Form 14",
     "sourceLabel": "Nagar Nikay (Form 14)",
     "unit": "Mixed units",
     "cols": [
@@ -576,13 +576,13 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated."
+    "note": "Five-year comparison: '-' means information is unavailable for that period; no values are estimated."
   },
   {
     "id": "nagar-nikay-form-16",
     "title": "Immovable assets",
     "cat": "Liabilities & Assets",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 16",
+    "src": "Department Prapatra records / Nagar Nikay / Form 16",
     "sourceLabel": "Nagar Nikay (Form 16)",
     "unit": "Mixed units",
     "cols": [
@@ -649,13 +649,13 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Five-year comparison: '-' indicates a period not supplied by the source; no values are estimated."
+    "note": "Five-year comparison: '-' means information is unavailable for that period; no values are estimated."
   },
   {
     "id": "nagar-nikay-form-19",
     "title": "Waste and sewerage",
     "cat": "Infrastructure & Services",
-    "src": "SFC Prapatra API / Nagar Nikay / Form 19",
+    "src": "Department Prapatra records / Nagar Nikay / Form 19",
     "sourceLabel": "Nagar Nikay (Form 19)",
     "unit": "Mixed units",
     "cols": [
@@ -715,7 +715,7 @@ const tables: Tbl[] = [
     "id": "nagar-nikay-calculated",
     "title": "Key financial percentages",
     "cat": "Revenue & Receipts",
-    "src": "Calculated from uniquely identified API source rows",
+    "src": "Calculated from department form entries",
     "unit": "%",
     "cols": [
       "2020-21",
@@ -775,7 +775,7 @@ const tables: Tbl[] = [
         "-"
       ]
     ],
-    "note": "Each percentage is its stated numerator / denominator x 100. Unavailable means a required numeric value is missing or the denominator is not positive. Expenditure / receipts is not available-fund utilisation; opening balances can make it exceed 100%.",
+    "note": "Each percentage is calculated using the amounts shown in Calculation details. It is unavailable when an amount is missing or the amount divided by is zero or negative. Spending as a percentage of receipts is not the share of all available funds spent; opening balances can make it exceed 100%.",
     "contexts": [
       "",
       "",

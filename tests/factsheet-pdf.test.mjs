@@ -8,7 +8,7 @@ import { create as createFont } from "fontkit";
 
 const { createFactsheetPdf } = loadTs("src/features/factsheets/pdf/factsheet-pdf.ts");
 const { getLevel, resolve } = loadTs("src/features/factsheets/model.ts");
-const { bodyTables } = loadTs("src/features/factsheets/indicators.ts");
+const { bodyTables, aggregateTables } = loadTs("src/features/factsheets/indicators.ts");
 const { installIndicText } = loadTs("src/features/factsheets/pdf/pdf-indic-text.ts");
 const { FACTSHEET_FORMATS } = loadTs("src/features/factsheets/formats.ts");
 const { loadLevel, loadFactsheetFormat } = loadTs("src/features/factsheets/templates.ts");
@@ -86,6 +86,22 @@ test("long multi-page tables repeat titles and keep urban labels and content ins
   assert.ok(drawn.some((item) => item.text.includes("Ward 75")));
 });
 
+test("shared department limitations survive rural and urban PDF exports in plain language", () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/prapatra-contract.json"), "utf8"));
+  for (const type of ["gram-panchayat", "nagar-nikay"]) {
+    const category = catalog.find((entry) => entry.id === type);
+    const body = { entity: { entityId: "test", entityType: type, name: "Test", district: "Test" }, forms: category.forms };
+    const tables = type === "nagar-nikay"
+      ? aggregateTables(type, [body], 1, "Nagar Nikay").tables
+      : bodyTables({ ...body, forms: [] }, category.forms);
+    const { drawn } = capturePdf({ title: "Test", levelLabel: category.label, levelSlug: type, tables, counts: {}, fonts });
+    const strings = drawn.map((item) => item.text).join(" ").replace(/\s+/g, " ");
+    assert.match(strings, type === "nagar-nikay" ? /Brackets \[n\/total\] show how many eligible local bodies/ : /Department information is unavailable for this form/);
+    assert.doesNotMatch(strings, /API-listed|API-returned|schemas|submission values have been substituted/);
+    assert.ok(drawn.every((item) => item.y >= 10 && item.y <= 288.1), `${type}: notes outside A4 bounds`);
+  }
+});
+
 test("all 49 API forms export with bilingual context, all wide columns and visible calculation cards", () => {
     const catalog = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/prapatra-contract.json"), "utf8"));
     for (const category of catalog) {
@@ -131,6 +147,7 @@ test("unavailable-data format export contains forms but never the website API er
     assert.match(strings, /Form 19/);
     assert.ok(drawn.some((item) => item.text === "-"));
     assert.match(strings, /Nagar Nikay \(Form 1\)/);
+    assert.match(strings.replace(/\s+/g, " "), /information is unavailable for that period/);
     assert.doesNotMatch(strings, /Not loaded|SFC Prapatra API \/|API token|No demo data|Retry department API|Format only|Awaiting/);
 });
 

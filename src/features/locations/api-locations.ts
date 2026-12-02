@@ -19,8 +19,8 @@ export function apiIdentity(path: string) {
   const match = /^\/factsheet\/([^/]+)\/([^/]+)$/.exec(path);
   if (!match || !isEntityId(match[1])) return undefined;
   let entityId: string;
-  try { entityId = decodeURIComponent(match[2]); } catch { throw new PrapatraApiError(400, "BAD_REQUEST", "The entity ID has invalid URL encoding."); }
-  if (!entityId.trim()) throw new PrapatraApiError(400, "BAD_REQUEST", "An API entity ID is required.");
+  try { entityId = decodeURIComponent(match[2]); } catch { throw new PrapatraApiError(400, "BAD_REQUEST", "This location link is invalid. Find the location again using the location explorer."); }
+  if (!entityId.trim()) throw new PrapatraApiError(400, "BAD_REQUEST", "Select a local body using the location explorer.");
   return { entityType: match[1], entityId };
 }
 
@@ -42,9 +42,9 @@ export function buildApiLocationIndex(responses: PrapatraResponse[]): ApiLocatio
     generatedAt: responses.map((response) => response.generatedAt),
     pages: Object.fromEntries(responses.map((response) => [response.entityType, { nextCursor: response.page.nextCursor, returned: response.data.length }])),
     warnings: [
-      "Lists contain API-returned submissions, not a complete census of local bodies. Unloaded or paginated counts remain unavailable.",
+      "Counts cover department records currently available to the dashboard, not all local bodies. Counts remain unavailable until the full selected list is loaded.",
       ...(locations.some(({ entity }) => entity.entityType === "gram-panchayat" && !entity.parentEntityId)
-        ? ["The API has not supplied a verified parent block for some Gram Panchayats. No relationship has been guessed."] : []),
+        ? ["The block is not confirmed for some Gram Panchayats."] : []),
     ],
   };
 }
@@ -53,7 +53,7 @@ export function resolveApiLocation(index: ApiLocationIndex, path: string) {
   const identity = apiIdentity(path);
   if (identity) {
     const location = index.locations.find(({ entity }) => entity.entityId === identity.entityId && entity.entityType === identity.entityType);
-    return location ? { kind: "entity" as const, location } : { kind: "unavailable" as const, message: "This entity ID was not returned by the department API." };
+    return location ? { kind: "entity" as const, location } : { kind: "unavailable" as const, message: "No department record was found for this local body. Find it again using the location explorer." };
   }
   const parts = path.split("/").slice(1).map(decodeURIComponent);
   const district = index.districts.filter((name) => locationSlug(name) === locationSlug(parts[1] ?? ""));
@@ -63,7 +63,7 @@ export function resolveApiLocation(index: ApiLocationIndex, path: string) {
     locationSlug(entity.district) === locationSlug(parts[1] ?? "") &&
     (type === "jila-panchayat" || locationSlug(entity.name) === locationSlug(parts.at(-1) ?? "")));
   if (type !== "gram-panchayat" && matches.length === 1) return { kind: "entity" as const, location: matches[0] };
-  return { kind: "unavailable" as const, message: "This legacy link has no verified API identity or parent relationship. Select the location by its API ID in the explorer." };
+  return { kind: "unavailable" as const, message: "This location could not be identified from the link. Find it again using the location explorer." };
 }
 
 export function apiLocationCounts(index: ApiLocationIndex, district?: string): Counts {
@@ -74,7 +74,7 @@ export function apiLocationCounts(index: ApiLocationIndex, district?: string): C
   };
   const nn = count("nagar-nikay");
   return {
-    "__data-status": "API submission coverage",
+    "__data-status": "Available department records",
     "__data-note": index.warnings[0],
     Districts: index.pages["jila-panchayat"] && !index.pages["jila-panchayat"]?.nextCursor ? index.districts.length.toLocaleString("en-IN") : "-",
     "Zila Panchayats": count("jila-panchayat"),

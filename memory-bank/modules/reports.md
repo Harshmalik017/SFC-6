@@ -2,6 +2,7 @@
 Route `/reports`; owner `src/features/reports`.
 
 The landing page renders lightweight contract metadata and format actions. It does not import the 49-form sample catalog or local report snapshots.
+Public copy uses local bodies and department records, with explicit per-page counts. The implementation-only API overline and metric are omitted; preview completeness remains explicit.
 
 The API browser retains type/district/ID/form/year/language/zero/date filters, selected entity, explicit cursor paging, quality checks and CSV/Excel/JSON exports. Default form selection is Form 1; requests require an explicit load action.
 
