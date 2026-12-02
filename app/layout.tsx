@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { ApiLocationProvider } from "@/components/api-location-provider";
 export const metadata: Metadata = {
   metadataBase: new URL("https://sfcsixth.vercel.app/"),
   title: "SFC Dashboard — Sixth State Finance Commission, UP",
@@ -15,5 +16,5 @@ export const metadata: Metadata = {
   },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (<html lang="en"><body className="min-h-screen font-sans antialiased"><Header /><main className="mx-auto max-w-7xl px-4 py-8">{children}</main><Footer /></body></html>);
+  return (<html lang="en"><body className="min-h-screen font-sans antialiased"><Header /><main className="mx-auto max-w-7xl px-4 py-8"><ApiLocationProvider>{children}</ApiLocationProvider></main><Footer /></body></html>);
 }

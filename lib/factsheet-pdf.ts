@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import { autoTable, type HookData } from "jspdf-autotable";
 import { CATS, formatFactValue, nr, type Cat, type Tbl, type View } from "./factsheet";
 import type { Counts } from "./locations";
+import { installIndicText } from "./pdf-indic-text";
 
 type Color = [number, number, number];
 type Palette = { primary: Color; light: Color; text: Color };
@@ -129,6 +130,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
     doc.addFont("Hind-Regular.ttf", font, "normal");
     doc.addFileToVFS("Hind-Bold.ttf", fonts.bold);
     doc.addFont("Hind-Bold.ttf", font, "bold");
+    installIndicText(doc, fonts);
   }
   const palette = palettes[levelSlug] ?? palettes.state;
   const width = doc.internal.pageSize.getWidth();

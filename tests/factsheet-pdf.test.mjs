@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { jsPDF } from "jspdf";
+import { create as createFont } from "fontkit";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -30,6 +31,8 @@ function loadTs(relativePath) {
 const { createFactsheetPdf } = loadTs("lib/factsheet-pdf.ts");
 const { getLevel, resolve } = loadTs("lib/factsheet.ts");
 const { bodyTables } = loadTs("lib/prapatra-factsheet.ts");
+const { installIndicText } = loadTs("lib/pdf-indic-text.ts");
+const { FACTSHEET_FORMATS, resolveFactsheetFormat } = loadTs("lib/factsheet-formats.ts");
 const fonts = {
   regular: fs.readFileSync(path.join(root, "public/fonts/Hind-Regular.ttf")).toString("base64"),
   bold: fs.readFileSync(path.join(root, "public/fonts/Hind-Bold.ttf")).toString("base64"),
@@ -159,4 +162,49 @@ test("State finance never substitutes matching location-master body counts", () 
     const strings = drawn.map((item) => item.text).join("\n");
     assert.doesNotMatch(strings, /987654321/);
     assert.ok(drawn.some((item) => item.text === "-"));
+});
+
+test("Hindi PDF text uses shaped glyph outlines and matching widths, with a searchable text layer", () => {
+    const doc = new jsPDF();
+    doc.addFileToVFS("Hind-Regular.ttf", fonts.regular);
+    doc.addFont("Hind-Regular.ttf", "Hind", "normal");
+    doc.setFont("Hind", "normal");
+    doc.setFontSize(12);
+    installIndicText(doc, fonts);
+    const paths = [];
+    const originalPath = doc.path.bind(doc);
+    doc.path = (commands) => { paths.push(commands); return originalPath(commands); };
+    const font = createFont(fs.readFileSync(path.join(root, "public/fonts/Hind-Regular.ttf")));
+    for (const word of ["वर्ष", "वित्तीय", "क्षेत्र", "प्राप्तियाँ"]) {
+      const start = paths.length;
+      const run = font.layout(word);
+      doc.text(word, 20, 30);
+      assert.equal(paths.length - start, run.glyphs.filter((glyph) => glyph.path.commands.length).length, word);
+      const expectedWidth = run.advanceWidth / font.unitsPerEm * doc.getFontSize() / doc.internal.scaleFactor;
+      assert.ok(Math.abs(doc.getTextWidth(word) - expectedWidth) < 0.001, word);
+    }
+    assert.match(doc.output(), /3 Tr/);
+    const wrapped = doc.splitTextToSize("वर्ष वित्तीय क्षेत्र प्राप्तियाँ", 20);
+    assert.equal(wrapped.join(" "), "वर्ष वित्तीय क्षेत्र प्राप्तियाँ");
+    assert.ok(wrapped.every((line) => doc.getTextWidth(line) <= 20));
+});
+
+test("seven downloadable formats retain live table definitions without sample data", () => {
+    assert.deepEqual(FACTSHEET_FORMATS.map(({ id }) => id), [
+      "state-rural", "state-urban", "district-rural", "district-urban",
+      "block-rural", "gram-panchayat-rural", "nagar-nikay-urban",
+    ]);
+    for (const format of FACTSHEET_FORMATS) {
+      const { level, tables } = resolveFactsheetFormat(format);
+      assert.equal(tables, resolve(level, format.view).tables);
+      assert.ok(tables.length > 0, format.id);
+      assert.ok(tables.every((table) => !table.data || table.data.flat().every((value) => value === "-" || value === "Not loaded")), format.id);
+      const annual = tables.filter((table) => table.cols.some((column) => column.includes("2020-21")));
+      assert.ok(annual.length > 0, format.id);
+      assert.ok(annual.every((table) => table.cols.some((column) => column.includes("2024-25"))), format.id);
+    }
+    const urban = resolveFactsheetFormat(FACTSHEET_FORMATS.find(({ id }) => id === "district-urban")).tables;
+    for (const group of ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"]) {
+      assert.ok(urban.some((table) => table.title.startsWith(`${group} / `)), group);
+    }
 });

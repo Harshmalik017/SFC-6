@@ -48,8 +48,9 @@ const UR: Tbl[] = [
   roll("u-aud", "Audit coverage by body type", "Audit & Governance", "%", [p("Nagar Nigams audited (%)", "Nagar Nigams audited", "Nagar Nigams due"), p("Palika Parishads audited (%)", "Palika Parishads audited", "Palika Parishads due"), p("Nagar Panchayats audited (%)", "Nagar Panchayats audited", "Nagar Panchayats due")]),
 ];
 const cnt = (id: string, rows: string[]): Tbl => ({
-  ...T(id, "Local-body counts", "Demography & Profile", "Location master files", CNT, NOW, rows),
-  sourceLabel: "State (Location master)",
+  ...T(id, "API-reported local-body coverage", "Demography & Profile", "Department API location directory", CNT, ["API response"], rows),
+  sourceLabel: "State (API location coverage)",
+  note: "Counts cover bodies returned by the API, not the full local master or a certified statewide total. Missing hierarchy/classification may use uniquely matched local locations.",
 });
 export type Check = { id: string; name: string; rule: string; tables: string; method: string };
 export const CHECKS: Check[] = [
@@ -58,7 +59,7 @@ export const CHECKS: Check[] = [
   { id: "c3", name: "CFC received vs utilised", rule: "Opening balance + receipts + interest/adjustments − expenditure − refunds = closing balance", tables: "CFC receipts ↔ expenditure ↔ balances", method: "Reconcile only when all components are reported" },
   { id: "c4", name: "Scheme funds", rule: "Compare expenditure with available scheme funds, including opening balances and adjustments", tables: "Scheme income ↔ expenditure ↔ balances", method: "Require all components before checking" },
   { id: "c5", name: "Geographic aggregation", rule: "Sum comparable body records within each tier/type and geography; KP/ZP own accounts are not child-body roll-ups", tables: "Body records ↔ district tier/type summaries", method: "Report gross totals and coverage; do not infer consolidated totals" },
-  { id: "c6", name: "Hierarchy count", rule: "Bodies reporting = bodies in location master (by code)", tables: "Form submissions ↔ Location files", method: "Master-data match" },
+  { id: "c6", name: "Hierarchy count", rule: "Identify bodies by API entity type and ID; disclose API coverage separately from local-master completeness", tables: "API identities ↔ Verified local hierarchy supplements", method: "Unique identity and provenance check" },
   { id: "c7", name: "Population cross-check", rule: "Reported Census 2011 population within ±10% of reference population", tables: "Profile ↔ Census 2011 / location master", method: "External reference" },
   { id: "c8", name: "Audit vs finance", rule: "Years with audit certificate must have non-blank receipts and expenditure", tables: "Audit status ↔ Receipts / Expenditure", method: "Completeness check" },
   { id: "c9", name: "Unit sanity", rule: "Values ×100 or ×1,000 away from peer median flagged (₹ thousand vs ₹ lakh)", tables: "All amount tables", method: "Unit-error detection" },

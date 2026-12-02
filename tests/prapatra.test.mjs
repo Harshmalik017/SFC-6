@@ -183,6 +183,7 @@ test("response parser rejects an unsupported entity type", () => {
 
 const { bodyTables, formTemplates, aggregateTables, calculatedTables, compactTables, factsheetTemplates } = loadTs("lib/prapatra-factsheet.ts");
 const { factsheetScope, buildFactsheetData } = loadTs("lib/factsheet-data.ts");
+const { buildApiLocationIndex, resolveApiLocation, apiEntityPath, apiIdentity, apiLocationCounts, localLocationDirectory, localLocationForPath } = loadTs("lib/api-locations.ts");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "data/prapatra-catalog.json"), "utf8"));
 const item = (label, values, unit) => ({ head: "", subHead: null, labelHi: label, label, values, unit });
 const form = (formNo, items, unit = "INR", columns = [{ key: "2024-25" }]) => ({ formNo, title: `Form ${formNo}`, titleHi: "", unit, columns, items });
@@ -356,24 +357,87 @@ const locations = [
 const page = (type, data) => ({ ...response, entityType: type, data, page: { pageSize: 200, returned: data.length, nextCursor: null } });
 
 test("rural district uses ZP forms while block, village and urban use their own form types", () => {
-  const district = factsheetScope("/district/bareilly", "rural", locations);
-  assert.deepEqual(district.types, ["jila-panchayat"]);
-  assert.equal(district.target.route, "/district/bareilly");
-  assert.deepEqual(factsheetScope("/block/bareilly/a", "rural", locations).types, ["kshetra-panchayat"]);
-  const own = factsheetScope("/jila-panchayat/bareilly", "rural", locations);
-  assert.equal(own.target.entityType, "jila-panchayat");
-  assert.deepEqual(factsheetScope("/district/bareilly", "urban", locations).types, ["nagar-nikay"]);
   const zp = body("jila-panchayat", "Bareilly", [form(3, [item("Grand total (as printed in source)", { "2024-25": 29 })])]);
-  const districtResult = buildFactsheetData(district, [page("jila-panchayat", [zp])], locations);
+  const record = body("gram-panchayat", "Aaspur", [form(3, [item("Grand total", { "2024-25": 17 })])]);
+  const kp = body("kshetra-panchayat", "A", []);
+  const index = buildApiLocationIndex([page("jila-panchayat", [zp]), page("gram-panchayat", [record]), page("kshetra-panchayat", [kp])], locations);
+  const district = factsheetScope("/district/bareilly", "rural", index);
+  assert.deepEqual(district.types, ["jila-panchayat"]);
+  assert.equal(district.district, "Bareilly");
+  assert.deepEqual(factsheetScope("/block/bareilly/a", "rural", index).types, ["kshetra-panchayat"]);
+  const own = factsheetScope("/jila-panchayat/bareilly", "rural", index);
+  assert.equal(own.target.entityType, "jila-panchayat");
+  assert.deepEqual(factsheetScope("/district/bareilly", "urban", index).types, ["nagar-nikay"]);
+  const districtResult = buildFactsheetData(district, [page("jila-panchayat", [zp])]);
   assert.ok(districtResult.tables.every((table) => table.id.startsWith("jila-panchayat-")));
   assert.equal(districtResult.tables.find((table) => table.id.endsWith("-form-3")).data[0][4], "29");
-  const scope = factsheetScope("/gp/bareilly/a/aaspur", "rural", locations);
-  const record = body("gram-panchayat", "Aaspur", [form(3, [item("Grand total", { "2024-25": 17 })])]);
-  const result = buildFactsheetData(scope, [page("gram-panchayat", [record])], locations);
+  const scope = factsheetScope("/gp/bareilly/a/aaspur", "rural", index);
+  const result = buildFactsheetData(scope, [page("gram-panchayat", [record])]);
   assert.equal(result.tables.find((table) => table.id.endsWith("-form-3")).data[0][4], "17");
-  assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [record, record])], locations), /Duplicate API body/);
+  assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [record, record])]), /Duplicate API body/);
   const ambiguous = [...locations, { ...locations[1], code: 4, route: "/gp/bareilly/b/aaspur" }];
-  assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [record])], ambiguous), /No uniquely matched/);
+  const ambiguousIndex = buildApiLocationIndex([page("gram-panchayat", [record])], ambiguous);
+  assert.throws(() => factsheetScope("/gp/bareilly/a/aaspur", "rural", ambiguousIndex), /no unique API identity/);
+  assert.equal(resolveApiLocation(ambiguousIndex, apiEntityPath("gram-panchayat", record.entity.entityId)).kind, "entity");
+});
+
+test("API identities work without local locations, and requested IDs cannot be substituted", () => {
+  const record = body("gram-panchayat", "Department-only village", [form(3, [item("Grand total", { "2024-25": 17 })])], "API/id ?#");
+  const index = buildApiLocationIndex([page("gram-panchayat", [record])], locations);
+  const path = apiEntityPath("gram-panchayat", record.entity.entityId);
+  assert.deepEqual(apiIdentity(path), { entityType: "gram-panchayat", entityId: record.entity.entityId });
+  assert.equal(resolveApiLocation(index, path).location.entity.name, record.entity.name);
+  assert.equal(index.locations[0].legacyPath, undefined);
+  assert.equal(apiLocationCounts(index)["Gram Panchayats"], "1");
+  assert.equal(apiLocationCounts({ ...index, unavailableTypes: ["nagar-nikay"] })["Nagar Nigam"], "-");
+  const scope = factsheetScope(path, "rural");
+  assert.equal(buildFactsheetData(scope, [page("gram-panchayat", [record])]).tables.find((table) => table.id.endsWith("-form-3")).data[0][4], "17");
+  const wrong = { ...record, entity: { ...record.entity, entityId: "another-id" } };
+  assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [wrong])]), /different from the requested/);
+});
+
+test("local hierarchy fills verified API gaps without replacing API identity or classification", () => {
+  const gp = body("gram-panchayat", "Aaspur", [], "department-gp");
+  const kp = body("kshetra-panchayat", "A", [], "department-kp");
+  const town = body("nagar-nikay", "Town", [], "department-town");
+  const localTown = { code: 4, name: "Town", district: "Bareilly", entityType: "nagar-nikay", nikayType: "NAGAR_PANCHAYAT", route: "/nagar-nikay/bareilly/nagar-panchayat/town" };
+  const index = buildApiLocationIndex([page("gram-panchayat", [gp]), page("kshetra-panchayat", [kp]), page("nagar-nikay", [town])], [...locations, localTown]);
+  const village = index.locations.find(({ entity }) => entity.entityId === "department-gp");
+  assert.equal(village.parentEntityId, "department-kp");
+  assert.equal(village.entity.entityId, "department-gp");
+  assert.deepEqual(village.localFields, ["parent block relationship"]);
+  const enrichedTown = index.locations.find(({ entity }) => entity.entityId === "department-town");
+  assert.equal(enrichedTown.entity.nikayType, "NAGAR_PANCHAYAT");
+  assert.ok(enrichedTown.localFields.includes("Nagar Nikay classification"));
+  const authoritative = { ...town, entity: { ...town.entity, nikayType: "NAGAR_NIGAM" } };
+  const conflicting = buildApiLocationIndex([page("nagar-nikay", [authoritative])], [localTown]);
+  assert.equal(conflicting.locations[0].entity.nikayType, "NAGAR_NIGAM");
+  assert.equal(conflicting.locations[0].legacyPath, undefined);
+});
+
+test("ambiguous local links and duplicate API IDs cannot create inferred parent relationships", () => {
+  const a = body("gram-panchayat", "Aaspur", [], "gp-one");
+  const b = body("gram-panchayat", "Aaspur", [], "gp-two");
+  const index = buildApiLocationIndex([page("gram-panchayat", [a, b])], locations);
+  assert.equal(index.locations.length, 2);
+  assert.ok(index.locations.every((location) => !location.legacyPath && !location.parentEntityId && !location.localFields.length));
+  assert.equal(resolveApiLocation(index, "/gp/bareilly/a/aaspur").kind, "unavailable");
+  assert.throws(() => buildApiLocationIndex([page("gram-panchayat", [a, a])], locations), /Duplicate API location/);
+});
+
+test("local-only navigation fills gaps without fabricating API IDs or statewide GP payloads", () => {
+  const gp = body("gram-panchayat", "Aaspur", [], "department-gp");
+  const index = buildApiLocationIndex([page("gram-panchayat", [gp])], locations);
+  const rootLocal = localLocationDirectory(locations);
+  assert.ok(rootLocal.locations.every((candidate) => candidate.entityType !== "gram-panchayat"));
+  const districtLocal = localLocationDirectory(locations, "Bareilly", index.locations);
+  assert.ok(districtLocal.locations.some((candidate) => candidate.entityType === "kshetra-panchayat"));
+  assert.ok(districtLocal.locations.every((candidate) => candidate.route !== "/gp/bareilly/a/aaspur"));
+  const offline = localLocationDirectory(locations, "Bareilly");
+  const localGp = localLocationForPath(offline.locations, "/gp/bareilly/a/aaspur");
+  assert.equal(localGp.name, "Aaspur");
+  assert.equal(localGp.entityId, undefined);
+  assert.throws(() => factsheetScope(localGp.route, "rural"), /API locations must be loaded/);
 });
 
 test("Hindi names do not collapse into an empty crosswalk identity", () => {

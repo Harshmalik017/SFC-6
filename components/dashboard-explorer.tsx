@@ -19,6 +19,7 @@ export function DashboardExplorer({ view }: { view: "rural" | "urban" }) {
       <Card>
         <CardContent className="pt-6">
           <StateMap
+            view={view}
             selectedSlug={selectedDistrict}
             onSelect={setSelectedDistrict}
           />

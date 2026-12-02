@@ -34,7 +34,45 @@ const normalize = (value: string) =>
 function compatibleType(entity: PrapatraEntity, candidate: LocationCandidate) {
   if (entity.entityType !== candidate.entityType) return false;
   if (entity.entityType !== "nagar-nikay") return true;
-  return !entity.nikayType || entity.nikayType === candidate.nikayType;
+  return !entity.nikayType || !candidate.nikayType || entity.nikayType === candidate.nikayType;
+}
+
+export function createEntityReconciler(
+  candidates: LocationCandidate[],
+  overrides: EntityCrosswalkOverride[] = [],
+) {
+  const names = new Map<string, LocationCandidate[]>();
+  const codes = new Map<string, LocationCandidate[]>();
+  const explicit = new Map<string, EntityCrosswalkOverride[]>();
+  const key = (...parts: (string | number)[]) => JSON.stringify(parts);
+  for (const candidate of candidates) {
+    const nameKey = key(candidate.entityType, normalize(candidate.district), normalize(candidate.name));
+    names.set(nameKey, [...(names.get(nameKey) ?? []), candidate]);
+    const codeKey = key(candidate.entityType, candidate.code);
+    codes.set(codeKey, [...(codes.get(codeKey) ?? []), candidate]);
+  }
+  for (const override of overrides) {
+    const overrideKey = key(override.entityType, override.entityId);
+    explicit.set(overrideKey, [...(explicit.get(overrideKey) ?? []), override]);
+  }
+  return (entity: PrapatraEntity): CrosswalkResult => {
+    const overridesForEntity = explicit.get(key(entity.entityType, entity.entityId)) ?? [];
+    if (overridesForEntity.length > 1) return { entity, candidates: [], status: "ambiguous" };
+    const override = overridesForEntity[0];
+    const district = normalize(entity.district);
+    const name = normalize(entity.name);
+    const matches = override
+      ? codes.get(key(override.entityType, override.locationCode)) ?? []
+      : district && name
+        ? (names.get(key(entity.entityType, district, name)) ?? []).filter((candidate) => compatibleType(entity, candidate))
+        : [];
+    return {
+      entity,
+      candidates: matches,
+      status: matches.length === 1 ? "matched" : matches.length ? "ambiguous" : "unresolved",
+      ...(matches.length === 1 ? { matched: matches[0] } : {}),
+    };
+  };
 }
 
 export function reconcileEntity(
@@ -42,38 +80,7 @@ export function reconcileEntity(
   candidates: LocationCandidate[],
   overrides: EntityCrosswalkOverride[] = [],
 ): CrosswalkResult {
-  const override = overrides.find(
-    (entry) =>
-      entry.entityId === entity.entityId &&
-      entry.entityType === entity.entityType,
-  );
-  if (override) {
-    const matched = candidates.find(
-      (candidate) =>
-        candidate.code === override.locationCode &&
-        candidate.entityType === override.entityType,
-    );
-    return matched
-      ? { entity, candidates: [matched], status: "matched", matched }
-      : { entity, candidates: [], status: "unresolved" };
-  }
-  const entityDistrict = normalize(entity.district);
-  const entityName = normalize(entity.name);
-  if (!entityDistrict || !entityName) return { entity, candidates: [], status: "unresolved" };
-  const matches = candidates.filter(
-    (candidate) =>
-      compatibleType(entity, candidate) &&
-      normalize(candidate.district) === entityDistrict &&
-      normalize(candidate.name) === entityName,
-  );
-  if (matches.length === 1) {
-    return { entity, candidates: matches, status: "matched", matched: matches[0] };
-  }
-  return {
-    entity,
-    candidates: matches,
-    status: matches.length > 1 ? "ambiguous" : "unresolved",
-  };
+  return createEntityReconciler(candidates, overrides)(entity);
 }
 
 export function reconcileEntities(
@@ -81,7 +88,8 @@ export function reconcileEntities(
   candidates: LocationCandidate[],
   overrides: EntityCrosswalkOverride[] = [],
 ) {
-  const results = entities.map((entity) => reconcileEntity(entity, candidates, overrides));
+  const reconcile = createEntityReconciler(candidates, overrides);
+  const results = entities.map(reconcile);
   return {
     matched: results.filter((result) => result.status === "matched"),
     ambiguous: results.filter((result) => result.status === "ambiguous"),

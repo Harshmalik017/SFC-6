@@ -214,8 +214,20 @@ export function factsheetTemplates(type: EntityId): Tbl[] {
 }
 
 export function districtTemplates(view: "rural" | "urban"): Tbl[] {
-  const types: EntityId[] = view === "urban" ? ["nagar-nikay"] : ["jila-panchayat"];
-  return types.flatMap(factsheetTemplates);
+  if (view === "rural") return factsheetTemplates("jila-panchayat");
+  const type = "nagar-nikay";
+  const forms = catalogForms(type).map((form) => ({
+    ...form, items: form.items.map((item) => ({ ...item, values: null })),
+  }));
+  return ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"].flatMap((group) => {
+    const format = aggregateTables(type, [{
+      entity: { entityId: "format", entityType: type, name: "Format", district: "" }, forms,
+    }], 1, group);
+    return compactTables(type, format.tables).map((table) => ({
+      ...table, data: table.rows.map(() => table.cols.map(() => "-")),
+      note: `${table.note ?? ""} Format only: each group applies when that body type is returned by the API; no reported values or coverage are assumed.`,
+    }));
+  });
 }
 
 function uniqueItem(forms: PrapatraForm[], formNo: number, labels: string[]) {
@@ -345,7 +357,7 @@ export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], el
     return {
       ...table, id: `${group}-${table.id}`, title: `${group} / ${table.title}`,
       src: `${table.src} / reporting bodies ${reported.length}/${eligible}`,
-      note: "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against location-master bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components.",
+      note: "Gross field-wise totals within this tier/body type only; no cross-tier consolidated total. Amounts in INR lakh; counts and area/length use the displayed units. Each value shows reporting coverage against API-listed eligible bodies. Rates, percentages and unclassified fields remain body-level. Yes/No summaries are reported responses, not certified audit-due coverage. Subtotals are not added to components.",
       data: table.rows.map((_, rowIndex) => columns.map((column) => {
         const item = reference.items[rowIndex];
         if (!item) return "Body-level only";
@@ -401,7 +413,7 @@ export function aggregateTables(type: EntityId, bodies: PrapatraEntityData[], el
         });
         return `${ratio(pairs.length ? pairs.reduce((sum, pair) => sum + pair.numerator, 0) : undefined, pairs.length ? pairs.reduce((sum, pair) => sum + pair.denominator, 0) : undefined)} [${pairs.length}/${eligible}]`;
       })),
-      note: "Only bodies reporting both components enter each ratio. Coverage is shown against location-master bodies. Expenditure / receipts is not available-fund utilisation.",
+      note: "Only bodies reporting both components enter each ratio. Coverage is shown against API-listed eligible bodies. Expenditure / receipts is not available-fund utilisation.",
     });
   }
   return { tables, warnings };

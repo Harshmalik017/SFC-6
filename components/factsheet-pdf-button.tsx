@@ -5,7 +5,7 @@ import { FileDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FactsheetPdfOptions } from "@/lib/factsheet-pdf";
 
-export function FactsheetPdfButton(props: FactsheetPdfOptions) {
+export function FactsheetPdfButton({ label = "Generate Factsheet", ...props }: FactsheetPdfOptions & { label?: string }) {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
 
@@ -44,7 +44,7 @@ export function FactsheetPdfButton(props: FactsheetPdfOptions) {
     <div className="flex flex-col items-end gap-1">
       <Button type="button" variant="accent" onClick={downloadPdf} disabled={generating}>
         {generating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-        {generating ? "Generating Factsheet" : "Generate Factsheet"}
+        {generating ? "Generating PDF..." : label}
       </Button>
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     </div>

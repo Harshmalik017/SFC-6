@@ -6,22 +6,32 @@ import Image from "next/image";
 import { ArrowRight, Building2, Compass, RotateCcw, TreePine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemedSelect } from "@/components/themed-select";
-import { DISTRICTS } from "@/lib/districts";
-import { BODY_TYPES, type LocationDetail } from "@/lib/location-types";
+import { ApiLocationNotice, useApiLocations } from "@/components/api-location-provider";
+import { apiDistrictPath, nikayLabel } from "@/lib/api-locations";
+import { NIKAY_TYPES } from "@/lib/prapatra-types";
 export function LocationPicker({ district = "", view = "rural", onDistrictChange }: { district?: string; view?: "rural" | "urban"; onDistrictChange?: (district: string) => void }) {
   const r = useRouter();
+  const { index, local, loadDistrict } = useApiLocations();
   const [d, setD] = useState(district); const [b, setB] = useState(""); const [g, setG] = useState("");
-  useEffect(() => setD(district), [district]);
-  const [loaded, setLoaded] = useState<{ district: string; detail: LocationDetail } | null>(null);
   useEffect(() => {
-    if (!d) return;
-    let stale = false;
-    fetch(`/locations/${d}.json`).then((res) => res.json()).then((detail: LocationDetail) => { if (!stale) setLoaded({ district: d, detail }); });
-    return () => { stale = true; };
-  }, [d]);
-  const detail = loaded?.district === d ? loaded.detail : null;
+    setD(district); setB(""); setG("");
+  }, [district, view]);
+  const locations = index?.locations.filter(({ entity }) => entity.district === d) ?? [];
+  const blocks = locations.filter(({ entity }) => entity.entityType === "kshetra-panchayat");
+  const gps = locations.filter(({ entity }) => entity.entityType === "gram-panchayat");
+  const bodies = locations.filter(({ entity }) => entity.entityType === "nagar-nikay");
+  const localLocations = local?.locations.filter((candidate) => candidate.district === d) ?? [];
+  const localBlocks = localLocations.filter((candidate) => candidate.entityType === "kshetra-panchayat");
+  const localGps = localLocations.filter((candidate) => candidate.entityType === "gram-panchayat");
+  const localBodies = localLocations.filter((candidate) => candidate.entityType === "nagar-nikay");
+  const districts = [...(index?.districts ?? []), ...(local?.districts.filter((name) => !index?.districts.includes(name)) ?? [])];
+  const unlinked = gps.some((location) => !location.parentEntityId);
+  const unavailableParent = "__parent_unavailable__";
+  const selected = g ? locations.find((location) => location.path === g) : blocks.find((location) => location.path === b);
+  const selectedLocal = localLocations.find((candidate) => candidate.route === (g || b));
   const selectDistrict = (next: string) => {
     setD(next);
+    loadDistrict(next);
     setB("");
     setG("");
     onDistrictChange?.(next);
@@ -29,20 +39,29 @@ export function LocationPicker({ district = "", view = "rural", onDistrictChange
   const hasFilters = Boolean(d || b || g);
   const clearFilters = () => {
     setD("");
+    loadDistrict("");
     setB("");
     setG("");
     onDistrictChange?.("");
   };
   const go = () => {
-    if (view === "rural") r.push(g ? `/gp/${d}/${b}/${g}` : b ? `/block/${d}/${b}` : `/district/${d}?view=rural`);
-    else r.push(g ? `/nagar-nikay/${d}/${b}/${g}` : `/district/${d}?view=urban`);
+    const localDistrict = localLocations.find((candidate) => candidate.entityType === "jila-panchayat")?.route;
+    r.push(selected?.path ?? selectedLocal?.route ?? `${index?.districts.includes(d) ? apiDistrictPath(d) : localDistrict ?? apiDistrictPath(d)}?view=${view}`);
   };
   const l2 = view === "rural"
-    ? (detail?.blocks ?? [])
-    : BODY_TYPES.filter((type) => type.slug !== "not-yet-classified");
+    ? [...blocks.map((location) => ({ slug: location.path, name: location.entity.name })), ...localBlocks.map((candidate) => ({ slug: candidate.route, name: `${candidate.name} (local only)` })), ...(unlinked ? [{ slug: unavailableParent, name: "Parent block unavailable" }] : [])]
+    : [...NIKAY_TYPES.map((type) => ({ slug: type, name: nikayLabel(type) })), { slug: "unclassified", name: "Unclassified" }].filter((type) => bodies.some(({ entity }) => (entity.nikayType ?? "unclassified") === type.slug) || localBodies.some((candidate) => (candidate.nikayType ?? "unclassified") === type.slug));
+  const block = blocks.find((location) => location.path === b);
+  const localParentPath = block?.legacyPath ?? b;
   const l3 = view === "rural"
-    ? (detail?.blocks.find((x) => x.slug === b)?.gps ?? [])
-    : (detail?.localBodies.filter((x) => x.typeSlug === b) ?? []);
+    ? gps.filter((location) => b === unavailableParent ? !location.parentEntityId : block && location.parentEntityId === block.entity.entityId)
+    : bodies.filter(({ entity }) => (entity.nikayType ?? "unclassified") === b);
+  const localL3 = view === "rural"
+    ? localGps.filter((candidate) => {
+      const parts = candidate.route.split("/");
+      return `/block/${parts[2]}/${parts[3]}` === localParentPath;
+    })
+    : localBodies.filter((candidate) => (candidate.nikayType ?? "unclassified") === b);
   return (
     <div className="rounded-[28px] border border-white/80 bg-gradient-to-br from-[#fffdf8] via-[#fbf1df] to-[#f7e5c4] p-5 shadow-clay-card">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -74,11 +93,13 @@ export function LocationPicker({ district = "", view = "rural", onDistrictChange
           )}
         </div>
       </div>
+      <ApiLocationNotice />
+      {index && !index.locations.length && <p className="mb-4 text-sm text-amber-900">No locations were returned by the department API.</p>}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-5">
         <ThemedSelect
           value={d}
           onChange={selectDistrict}
-          options={DISTRICTS}
+          options={districts.map((name) => ({ name: `${name}${index?.districts.includes(name) ? "" : " (local only)"}`, slug: name }))}
           placeholder="District"
           label="District"
           searchable
@@ -102,13 +123,13 @@ export function LocationPicker({ district = "", view = "rural", onDistrictChange
         <ThemedSelect
           value={g}
           onChange={setG}
-          options={l3}
+          options={[...l3.map((location) => ({ slug: location.path, name: `${location.entity.name}${b === unavailableParent ? ` [${location.entity.entityId}]` : ""}${location.localFields.length ? " (local hierarchy/classification)" : ""}` })), ...localL3.map((candidate) => ({ slug: candidate.route, name: `${candidate.name} (local only)` }))]}
           placeholder={view === "rural" ? "Gram Panchayat" : "Local body name"}
           label={view === "rural" ? "Gram Panchayat" : "Local body name"}
           disabled={!b}
           searchable
         />
-        <Button variant="accent" className="h-12 min-w-0 text-xs sm:text-sm lg:px-3" disabled={!d} onClick={go}>
+        <Button variant="accent" className="h-12 min-w-0 text-xs sm:text-sm lg:px-3" disabled={!districts.includes(d) || (b === unavailableParent && !g)} onClick={go}>
           <span className="truncate">Open factsheet</span>
           <ArrowRight className="h-4 w-4 shrink-0" />
         </Button>
