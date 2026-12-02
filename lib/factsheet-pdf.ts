@@ -1,0 +1,271 @@
+import { jsPDF } from "jspdf";
+import { autoTable, type HookData } from "jspdf-autotable";
+import { CATS, nr, type Cat, type Tbl, type View } from "./factsheet";
+import type { Counts } from "./locations";
+
+type Color = [number, number, number];
+type Palette = { primary: Color; light: Color; text: Color };
+export type FactsheetPdfOptions = {
+  title: string;
+  levelLabel: string;
+  levelSlug: string;
+  view?: View;
+  tables: Tbl[];
+  counts: Counts;
+};
+
+const palettes: Record<string, Palette> = {
+  state: { primary: [234, 88, 12], light: [255, 247, 237], text: [124, 45, 18] },
+  district: { primary: [190, 24, 54], light: [255, 241, 242], text: [136, 19, 55] },
+  block: { primary: [5, 120, 87], light: [236, 253, 245], text: [6, 78, 59] },
+  "gram-panchayat": { primary: [2, 132, 199], light: [240, 249, 255], text: [7, 89, 133] },
+  "nagar-nikay": { primary: [124, 58, 237], light: [250, 245, 255], text: [88, 28, 135] },
+};
+
+type Icon = "location" | "people" | "revenue" | "wallet" | "building" | "layers" | "tools" | "staff" | "scale" | "shield" | "rural" | "urban";
+const categoryIcons: Record<Cat, Icon> = {
+  "Demography & Profile": "people",
+  "Revenue & Receipts": "revenue",
+  "Expenditure & Utilisation": "wallet",
+  "Grants (SFC / CFC)": "building",
+  "Government Schemes": "layers",
+  "Infrastructure & Services": "tools",
+  "Human Resources": "staff",
+  "Liabilities & Assets": "scale",
+  "Audit & Governance": "shield",
+};
+
+const text = (value: string) => value
+  .replace(/₹/g, "INR ")
+  .replace(/[–—−]/g, "-")
+  .replace(/÷/g, "/")
+  .replace(/×/g, "x")
+  .replace(/✓/g, "Yes")
+  .replace(/✗/g, "No");
+
+// Draw vector icons directly so they remain sharp without web fonts or image requests.
+function icon(doc: jsPDF, name: Icon, x: number, y: number, size: number, color: Color) {
+  doc.setDrawColor(...color);
+  doc.setLineWidth(0.35);
+  doc.setLineCap("round");
+  doc.setLineJoin("round");
+  const line = (a: number, b: number, c: number, d: number) =>
+    doc.line(x + a * size, y + b * size, x + c * size, y + d * size);
+  const circle = (a: number, b: number, r: number) => doc.circle(x + a * size, y + b * size, r * size, "S");
+  const rect = (a: number, b: number, w: number, h: number) =>
+    doc.roundedRect(x + a * size, y + b * size, w * size, h * size, size * 0.06, size * 0.06, "S");
+  switch (name) {
+    case "location":
+      circle(0.5, 0.35, 0.25); circle(0.5, 0.35, 0.07);
+      line(0.28, 0.48, 0.5, 0.9); line(0.72, 0.48, 0.5, 0.9);
+      break;
+    case "people":
+    case "staff":
+      circle(0.38, 0.28, 0.15); circle(0.77, 0.35, 0.11);
+      line(0.1, 0.85, 0.1, 0.66); line(0.1, 0.66, 0.23, 0.53);
+      line(0.23, 0.53, 0.53, 0.53); line(0.53, 0.53, 0.66, 0.66);
+      line(0.66, 0.66, 0.66, 0.85); line(0.78, 0.57, 0.91, 0.67); line(0.91, 0.67, 0.91, 0.85);
+      break;
+    case "revenue":
+      circle(0.5, 0.5, 0.4);
+      line(0.3, 0.3, 0.7, 0.3); line(0.3, 0.43, 0.7, 0.43);
+      line(0.55, 0.3, 0.61, 0.43); line(0.61, 0.43, 0.49, 0.56);
+      line(0.49, 0.56, 0.32, 0.56); line(0.32, 0.56, 0.64, 0.77);
+      break;
+    case "wallet":
+      rect(0.1, 0.25, 0.8, 0.6); rect(0.59, 0.43, 0.33, 0.22);
+      line(0.13, 0.25, 0.72, 0.12); circle(0.7, 0.54, 0.025);
+      break;
+    case "building":
+    case "urban":
+      if (name === "building") {
+        line(0.1, 0.3, 0.5, 0.08); line(0.5, 0.08, 0.9, 0.3); line(0.1, 0.3, 0.9, 0.3);
+        for (const column of [0.25, 0.5, 0.75]) line(column, 0.4, column, 0.77);
+        line(0.1, 0.9, 0.9, 0.9);
+      } else {
+        rect(0.15, 0.1, 0.55, 0.8); rect(0.7, 0.4, 0.2, 0.5);
+        for (const row of [0.3, 0.5, 0.7]) line(0.3, row, 0.5, row);
+      }
+      break;
+    case "layers":
+      for (const row of [0.15, 0.4, 0.65]) {
+        line(0.1, row + 0.1, 0.5, row + 0.3); line(0.5, row + 0.3, 0.9, row + 0.1);
+      }
+      line(0.1, 0.25, 0.5, 0.05); line(0.5, 0.05, 0.9, 0.25);
+      break;
+    case "tools":
+      line(0.2, 0.15, 0.85, 0.8); line(0.15, 0.8, 0.8, 0.15);
+      line(0.65, 0.1, 0.85, 0.1); line(0.85, 0.1, 0.9, 0.3);
+      break;
+    case "scale":
+      line(0.5, 0.12, 0.5, 0.9); line(0.2, 0.25, 0.8, 0.25);
+      for (const side of [0.25, 0.75]) {
+        line(side, 0.25, side - 0.15, 0.65); line(side, 0.25, side + 0.15, 0.65);
+        line(side - 0.15, 0.65, side + 0.15, 0.65);
+      }
+      line(0.3, 0.9, 0.7, 0.9);
+      break;
+    case "shield":
+      line(0.1, 0.2, 0.5, 0.07); line(0.5, 0.07, 0.9, 0.2);
+      line(0.1, 0.2, 0.2, 0.65); line(0.9, 0.2, 0.8, 0.65);
+      line(0.2, 0.65, 0.5, 0.95); line(0.8, 0.65, 0.5, 0.95);
+      line(0.32, 0.48, 0.46, 0.62); line(0.46, 0.62, 0.7, 0.36);
+      break;
+    case "rural":
+      line(0.5, 0.05, 0.12, 0.65); line(0.5, 0.05, 0.88, 0.65);
+      line(0.12, 0.65, 0.88, 0.65); line(0.5, 0.65, 0.5, 0.95);
+      break;
+  }
+}
+
+export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables, counts }: FactsheetPdfOptions) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const palette = palettes[levelSlug] ?? palettes.state;
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const contentWidth = width - margin * 2;
+  const bottom = height - 19;
+  const activeView = levelSlug === "nagar-nikay" ? "urban" : view;
+  let cursorY = 62;
+  let lastTableY = cursorY;
+  doc.setProperties({ title: `${title} - ${levelLabel} factsheet`, creator: "SFC Dashboard" });
+
+  const newPage = () => {
+    doc.addPage();
+    cursorY = 35;
+  };
+  const reserve = (space: number) => {
+    if (cursorY + space > bottom) newPage();
+  };
+  const pill = (value: string, x: number, y: number) => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    const pillWidth = doc.getTextWidth(value) + 15;
+    doc.setFillColor(...palette.primary);
+    doc.roundedRect(x - pillWidth, y, pillWidth, 8, 4, 4, "F");
+    icon(doc, activeView === "urban" ? "urban" : "rural", x - pillWidth + 3, y + 2, 4, [255, 255, 255]);
+    doc.setTextColor(255, 255, 255);
+    doc.text(value, x - pillWidth + 9, y + 5.3);
+  };
+
+  doc.setFillColor(...palette.light);
+  doc.roundedRect(margin, 13, contentWidth, 40, 5, 5, "F");
+  doc.setFillColor(...palette.primary);
+  doc.roundedRect(margin + 5, 23, 14, 14, 4, 4, "F");
+  icon(doc, "location", margin + 8, 26, 8, [255, 255, 255]);
+  doc.setTextColor(...palette.text);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.text("SIXTH STATE FINANCE COMMISSION", margin + 23, 21);
+  doc.setFontSize(20);
+  let titleLines: string[] = doc.splitTextToSize(text(title), contentWidth - 66);
+  while (titleLines.length > 2 && doc.getFontSize() > 10) {
+    doc.setFontSize(doc.getFontSize() - 1);
+    titleLines = doc.splitTextToSize(text(title), contentWidth - 66);
+  }
+  doc.text(titleLines, margin + 23, 30);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text(`${levelLabel} factsheet`, margin + 23, 44);
+  if (activeView) pill(activeView === "urban" ? "Urban" : "Rural", width - margin - 5, 17);
+  doc.setFontSize(7);
+  doc.setTextColor(100, 91, 82);
+  doc.text(`Generated ${new Date().toLocaleDateString("en-IN")}`, width - margin - 5, 48, { align: "right" });
+
+  const trackTableEnd = (data: HookData) => {
+    if (data.cursor) lastTableY = data.cursor.y;
+  };
+
+  for (const category of CATS) {
+    for (const table of tables.filter((item) => item.cat === category)) {
+      reserve(43);
+      const rows = table.rows.map(nr);
+      const calculations = rows.filter((row) => row.n && row.d);
+      const heading = (data: HookData) => {
+        if (!data.cursor) return;
+        const top = data.cursor.y - 20;
+        doc.setFillColor(...palette.light);
+        doc.roundedRect(margin, top, contentWidth, 18, 3, 3, "F");
+        icon(doc, categoryIcons[category], margin + 3, top + 5, 6, palette.primary);
+        doc.setTextColor(...palette.primary);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7);
+        doc.text(category.toUpperCase(), margin + 12, top + 5);
+        doc.setTextColor(...palette.text);
+        doc.setFontSize(10);
+        doc.text(text(table.title), margin + 12, top + 12);
+        if (calculations.length) {
+          const x = width - margin - 10;
+          doc.setFillColor(224, 242, 254);
+          doc.circle(x + 3, top + 9, 3.5, "F");
+          doc.setFontSize(10);
+          doc.setTextColor(3, 105, 161);
+          doc.text("i", x + 3, top + 10.2, { align: "center" });
+          doc.createAnnotation({
+            type: "text", title: "Calculation details", open: false, name: "Help",
+            bounds: { x, y: top + 6, w: 6, h: 6 },
+            contents: calculations.map((row) =>
+              `${text(row.l)}\nNumerator: ${text(row.n!)}\nDenominator: ${text(row.d!)}`,
+            ).join("\n\n"),
+          });
+        }
+      };
+      autoTable(doc, {
+        startY: cursorY + 20,
+        margin: { left: margin, right: margin, top: 55, bottom: 19 },
+        head: [["Indicator", "Unit", ...table.cols.map(text)]],
+        body: rows.map((row) => [
+          text(row.l),
+          text(row.u ?? table.unit),
+          ...table.cols.map((column, index) => text(
+            counts[`${row.l}::${column}`] ?? (index === 0 ? counts[row.l] : undefined) ?? "-",
+          )),
+        ]),
+        theme: "plain",
+        styles: {
+          font: "helvetica", fontSize: 8, cellPadding: 2.5,
+          textColor: [61, 43, 31], overflow: "linebreak",
+          lineWidth: { bottom: 0.15 }, lineColor: [233, 227, 220],
+        },
+        headStyles: { fillColor: palette.primary, textColor: [255, 255, 255], fontSize: 7.5, valign: "middle" },
+        columnStyles: {
+          0: { cellWidth: table.cols.length > 2 ? 65 : 97 },
+          1: { cellWidth: 22, textColor: [107, 98, 89], fontSize: 7 },
+        },
+        alternateRowStyles: { fillColor: palette.light },
+        rowPageBreak: "avoid",
+        willDrawPage: heading,
+        didDrawPage: trackTableEnd,
+        didParseCell: (data) => {
+          if (data.column.index >= 2) data.cell.styles.halign = "right";
+        },
+      });
+      cursorY = lastTableY + 8;
+    }
+  }
+
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    doc.setPage(page);
+    if (page > 1) {
+      doc.setFillColor(...palette.light);
+      doc.roundedRect(margin, 13, contentWidth, 13, 3, 3, "F");
+      icon(doc, "location", margin + 3, 16, 5, palette.primary);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(...palette.text);
+      const headerLines: string[] = doc.splitTextToSize(`${text(title)} | ${levelLabel} factsheet`, contentWidth - 48);
+      doc.text(headerLines, margin + 11, 19);
+      if (activeView) pill(activeView === "urban" ? "Urban" : "Rural", width - margin - 3, 15.5);
+    }
+    doc.setDrawColor(...palette.primary);
+    doc.setLineWidth(0.3);
+    doc.line(margin, height - 14, width - margin, height - 14);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(110, 100, 91);
+    doc.text(`${page} / ${pages}`, width - margin, height - 9, { align: "right" });
+  }
+  return doc;
+}

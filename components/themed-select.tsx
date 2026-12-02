@@ -13,6 +13,7 @@ type ThemedSelectProps = {
   label: string;
   disabled?: boolean;
   searchable?: boolean;
+  clearable?: boolean;
 };
 
 export function ThemedSelect({
@@ -23,6 +24,7 @@ export function ThemedSelect({
   label,
   disabled = false,
   searchable = false,
+  clearable = true,
 }: ThemedSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -98,7 +100,7 @@ export function ThemedSelect({
             </label>
           )}
           <div id={listId} role="listbox" aria-label={label} className="max-h-64 overflow-y-auto rounded-xl">
-            {selected && (
+            {selected && clearable && (
               <button
                 type="button"
                 role="option"

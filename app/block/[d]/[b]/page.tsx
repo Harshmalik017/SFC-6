@@ -7,7 +7,11 @@ import { blockCounts, blocksOf, districtName, gpsOf, nameOf } from "@/lib/locati
 export default function Block({ params: { d, b } }: { params: { d: string; b: string } }) {
   return (
     <Factsheet level={getLevel("block")!} title={nameOf(blocksOf(d), b)} crumbs={[{ label: "Uttar Pradesh", href: "/" }, { label: districtName(d), href: `/district/${d}` }]} counts={blockCounts(d, b)}>
-      <Card><CardHeader><CardTitle className="flex items-center gap-2"><TreePine className="h-5 w-5 text-orange-600" />Gram Panchayats</CardTitle></CardHeader><CardContent className="flex flex-wrap gap-2">{gpsOf(d, b).map((g) => <Link key={g.slug} href={`/gp/${d}/${b}/${g.slug}`} className="rounded-full border border-white/80 bg-[#fffaf0] px-3 py-1.5 text-sm text-amber-950 shadow-clay-soft transition hover:text-orange-800">{g.name}</Link>)}</CardContent></Card>
+      <Card className="relative overflow-hidden border-amber-200/80 bg-[linear-gradient(145deg,#fffdf4,#fff1c7)]">
+        <span className="absolute right-4 top-4 z-10 animate-pulse rounded-full border border-orange-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-orange-800 shadow-clay-soft motion-reduce:animate-none">👉 Select Gram Panchayat</span>
+        <CardHeader className="pr-44 sm:pr-56"><CardTitle className="flex items-center gap-2"><TreePine className="h-5 w-5 text-orange-600" />Gram Panchayats</CardTitle></CardHeader>
+        <CardContent className="flex flex-wrap gap-2">{gpsOf(d, b).map((g) => <Link key={g.slug} href={`/gp/${d}/${b}/${g.slug}`} className="rounded-full border border-white/80 bg-[#fffaf0] px-3 py-1.5 text-sm text-amber-950 shadow-clay-soft transition hover:text-orange-800">{g.name}</Link>)}</CardContent>
+      </Card>
     </Factsheet>
   );
 }

@@ -1,0 +1,44 @@
+"use client";
+
+import { useState } from "react";
+import { FileDown, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { FactsheetPdfOptions } from "@/lib/factsheet-pdf";
+
+export function FactsheetPdfButton(props: FactsheetPdfOptions) {
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState("");
+
+  const downloadPdf = async () => {
+    setGenerating(true);
+    setError("");
+    try {
+      const { createFactsheetPdf } = await import("@/lib/factsheet-pdf");
+      const doc = createFactsheetPdf(props);
+      const url = URL.createObjectURL(doc.output("blob"));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      const activeView = props.levelSlug === "nagar-nikay" ? "urban" : props.view;
+      const name = `${props.title}-${props.levelLabel}${activeView ? `-${activeView}` : ""}`;
+      anchor.download = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}-factsheet.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to generate the PDF.");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button type="button" variant="accent" onClick={downloadPdf} disabled={generating}>
+        {generating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+        {generating ? "Generating PDF" : "Download PDF"}
+      </Button>
+      {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+    </div>
+  );
+}

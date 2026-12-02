@@ -1,24 +1,29 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Building2, ChevronRight, TreePine } from "lucide-react";
+import { ArrowLeft, Building2, ChevronRight, TreePine } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FactTable } from "@/components/fact-table";
 import { CatFilter } from "@/components/cat-filter";
+import { FactsheetPdfButton } from "@/components/factsheet-pdf-button";
 import { LevelIcon } from "@/components/level-icon";
 import { CATS, resolve, type Level, type View } from "@/lib/factsheet";
 import type { Counts } from "@/lib/locations";
 export type Crumb = { label: string; href?: string };
 export function Factsheet({ level, title, crumbs, preview, view = "rural", counts = {}, hideTitle = false, hideHeader = false, children }: { level: Level; title: string; crumbs: Crumb[]; preview?: boolean; view?: View; counts?: Counts; hideTitle?: boolean; hideHeader?: boolean; children?: React.ReactNode }) {
   const { tables } = resolve(level, view, counts);
-  const scope = [...crumbs.map((c) => c.label), title, level.views ? view : ""].join("-");
   const palette = level.theme ?? { hero: "from-orange-600 via-orange-500 to-amber-400", pill: "bg-amber-100 text-amber-950 ring-amber-200", accent: "text-amber-300", heading: "text-orange-800", card: "from-amber-300/20 via-orange-100/55 to-[#fffaf0]", glow: "shadow-orange-500/15" };
   const isState = level.slug === "state";
   const isDistrict = level.slug === "district";
-  const sections = CATS.filter((c) => tables.some((t) => t.cat === c)).map((c) => ({ cat: c as string, node: <div className="space-y-4">{tables.filter((t) => t.cat === c).map((t) => <FactTable key={t.id} t={t} scope={scope} counts={counts} theme={palette} />)}</div> }));
+  const backCrumb = [...crumbs].reverse().find((crumb) => crumb.href);
+  const sections = CATS.filter((c) => tables.some((t) => t.cat === c)).map((c) => ({ cat: c as string, node: <div className="space-y-4">{tables.filter((t) => t.cat === c).map((t) => <FactTable key={t.id} t={t} counts={counts} theme={palette} />)}</div> }));
   return (
     <div className="space-y-6">
-      {!hideHeader && <nav className="flex flex-wrap items-center gap-1 text-sm text-amber-900/55">{crumbs.map((c) => <span key={c.label} className="flex items-center gap-1">{c.href ? <Link href={c.href} className="transition hover:text-orange-700 hover:underline">{c.label}</Link> : c.label}<ChevronRight className="h-3 w-3" /></span>)}<span className="font-semibold text-amber-950">{title}</span></nav>}
+      {!hideHeader && <nav aria-label="Breadcrumb" className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-full border border-amber-200/80 bg-[#fffaf0] px-2 py-1.5 text-sm text-amber-900/55 shadow-clay-soft">
+        {backCrumb?.href && <Link href={backCrumb.href} aria-label={`Back to ${backCrumb.label}`} className="mr-1 inline-flex h-7 w-7 items-center justify-center rounded-full border border-orange-200 bg-orange-50 text-orange-800 shadow-sm transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40"><ArrowLeft className="h-4 w-4" /></Link>}
+        {crumbs.map((c) => <span key={c.label} className="flex items-center gap-1">{c.href ? <Link href={c.href} className="transition hover:text-orange-700 hover:underline">{c.label}</Link> : c.label}<ChevronRight className="h-3 w-3" /></span>)}
+        <span className="pr-2 font-semibold text-amber-950">{title}</span>
+      </nav>}
       {!hideHeader && <div className={`relative overflow-hidden rounded-[30px] border border-white/65 bg-gradient-to-br ${palette.hero} p-6 ${isState ? "min-h-[230px] text-amber-950 sm:min-h-[260px] sm:p-8" : "text-white"} shadow-clay-feature ${palette.glow}`}>
         {isState && (
           <>
@@ -58,6 +63,7 @@ export function Factsheet({ level, title, crumbs, preview, view = "rural", count
           )}
         </div>
       </div>}
+      {!hideHeader && <div className="flex justify-end"><FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={counts} /></div>}
       {children}
       {!isState && <CatFilter key={view} sections={sections} theme={palette} />}
     </div>

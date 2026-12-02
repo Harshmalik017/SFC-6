@@ -32,6 +32,11 @@ body {
   color: hsl(var(--foreground));
 }
 
+html:has(dialog[open]),
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 main {
   position: relative;
 }
