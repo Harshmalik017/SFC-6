@@ -1,7 +1,7 @@
 import { ENTITY_DOMAINS, type EntityId } from "../../lib/domain/entity-domain";
 import { displayValue, headerColumns, UNIT_LABELS } from "../../lib/domain/prapatra-view";
 import { numericValue } from "@/lib/domain/numbers";
-export { numericValue } from "@/lib/domain/numbers";
+import { FACTSHEET_YEARS } from "@/lib/domain/years";
 import type { Cat, Row, Tbl } from "./model";
 import type { PrapatraEntityData, PrapatraForm, PrapatraItem, PrapatraUnit } from "../../lib/api/prapatra-types";
 
@@ -31,7 +31,7 @@ const additiveUnits: Partial<Record<PrapatraUnit, { scale: number; label: string
   SQ_KM: { scale: 1, label: "sq km" }, HECTARE: { scale: 0.01, label: "sq km" }, SQ_M: { scale: 0.000001, label: "sq km" },
 };
 
-export function formCategory(type: EntityId, formNo: number): Cat {
+function formCategory(type: EntityId, formNo: number): Cat {
   return categories[type][formNo - 1] ?? "Demography & Profile";
 }
 
@@ -40,7 +40,7 @@ function formSourceLabel(type: EntityId, numbers: number[]) {
   return `${ENTITY_DOMAINS[type].label} (${forms.length === 1 ? "Form" : "Forms"} ${forms.join(", ")})`;
 }
 
-export function formTable(type: EntityId, form: PrapatraForm, preview = false): Tbl {
+function formTable(type: EntityId, form: PrapatraForm, preview = false): Tbl {
   const columns = headerColumns(form, "en");
   const extra = [
     ...(form.total ? [{ ...form.total, head: "", subHead: null }] : []),
@@ -63,12 +63,7 @@ export function formTable(type: EntityId, form: PrapatraForm, preview = false): 
   };
 }
 
-export function formTemplates(type: EntityId, forms: PrapatraForm[]): Tbl[] {
-  return forms.map((form) => formTable(type, form, true));
-}
-
 type IndicatorSelection = { title: string; labels: string[]; columns?: string[] };
-export const FACTSHEET_YEARS = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"];
 const importantIndicators: Record<EntityId, Record<number, IndicatorSelection>> = {
   "gram-panchayat": {
     1: { title: "Basic details", labels: ["Female", "Male", "Total", "Total area", "Inhabited revenue villages", "Wards", "Public toilets", "Handpumps", "Solar street-light poles"], columns: ["value"] },
@@ -192,33 +187,6 @@ export function compactTables(type: EntityId, tables: Tbl[]): Tbl[] {
         ...(columns.some((column) => column.index < 0) ? ["Five-year comparison: '-' means information is unavailable for that period; no values are estimated."] : []),
       ].filter(Boolean).join(" ") || undefined,
     }];
-  });
-}
-
-export function factsheetTemplates(type: EntityId, forms: PrapatraForm[]): Tbl[] {
-  const blankForms = forms.map((form) => ({
-    ...form, items: form.items.map((item) => ({ ...item, values: null })),
-  }));
-  const percentages = calculatedTables(type, blankForms)
-    .filter((table) => table.id === `${type}-calculated`)
-    .map((table) => ({ ...table, data: table.rows.map(() => table.cols.map(() => "-")) }));
-  return compactTables(type, [...formTemplates(type, forms), ...percentages]);
-}
-
-export function districtTemplates(view: "rural" | "urban", definitions: PrapatraForm[]): Tbl[] {
-  if (view === "rural") return factsheetTemplates("jila-panchayat", definitions);
-  const type = "nagar-nikay";
-  const forms = definitions.map((form) => ({
-    ...form, items: form.items.map((item) => ({ ...item, values: null })),
-  }));
-  return ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"].flatMap((group) => {
-    const format = aggregateTables(type, [{
-      entity: { entityId: "format", entityType: type, name: "Format", district: "" }, forms,
-    }], 1, group);
-    return compactTables(type, format.tables).map((table) => ({
-      ...table, data: table.rows.map(() => table.cols.map(() => "-")),
-      note: `${table.note ?? ""} This blank format shows the sections for each local-body type. Figures and reporting counts are not included.`,
-    }));
   });
 }
 

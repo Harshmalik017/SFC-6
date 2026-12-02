@@ -195,6 +195,7 @@ test("seven downloadable formats retain live table definitions without sample da
       assert.equal(tables, resolve(level, format.view).tables);
       assert.ok(tables.length > 0, format.id);
       assert.ok(tables.every((table) => !table.data || table.data.flat().every((value) => value === "-" || value === "Not loaded")), format.id);
+      assert.ok(tables.some((table) => table.rows.some((row) => Array.isArray(row) && row[1] === "%") || table.unit === "%"), format.id);
       const annual = tables.filter((table) => table.cols.some((column) => column.includes("2020-21")));
       assert.ok(annual.length > 0, format.id);
       assert.ok(annual.every((table) => table.cols.some((column) => column.includes("2024-25"))), format.id);

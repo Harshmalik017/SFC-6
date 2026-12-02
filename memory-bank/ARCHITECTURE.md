@@ -19,6 +19,8 @@ Canonical factsheets query the exact API type/ID and required curated forms. Dis
 
 Data-route links disable speculative prefetch so unopened pages do not trigger business-data requests.
 
+Route loading and client-owned factsheet transitions share a full-screen circular loading presentation. Native dialogs keep loading above existing previews; form/format requests remain cancellable, while synchronous PDF creation is not presented as cancellable.
+
 ## Caching and budgets
 Server page cache: maximum 128 entries / 16 MiB, configured TTL, expiry/LRU eviction and credential-hash partitioning. Unsignalled identical page requests can share pending work. Cancellable requests keep independent cancellation.
 
@@ -26,3 +28,5 @@ Each page request has a configured timeout. Complete selected-district/entity tr
 
 ## Transitional boundary
 Server-only `features/factsheets/layouts` contains value-free presentation definitions to preserve existing blank/PDF layouts. No full sample catalog is in the production graph. Replacing these definitions with guaranteed versioned API schemas remains backend-dependent; this transition is not complete.
+
+Factsheet selection resolves presentation tables only. Shared comparison years live in `lib/domain/years`; unused KPI/check metadata and superseded template generators are removed, not replacements for the retained blank layouts.

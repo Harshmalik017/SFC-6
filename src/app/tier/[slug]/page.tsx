@@ -4,7 +4,8 @@ import { CheckCircle2, Database } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LevelIcon } from "@/components/shared/level-icon";
-import { TIERS, YEARS } from "@/lib/domain/tiers";
+import { TIERS } from "@/lib/domain/tiers";
+import { FACTSHEET_YEARS as YEARS } from "@/lib/domain/years";
 import { canonicalEntityId } from "@/lib/domain/entity-domain";
 export function generateStaticParams() { return TIERS.map((t) => ({ slug: t.slug })); }
 export default async function TierPage({ params: pendingParams }: { params: Promise<{ slug: string }> }) {

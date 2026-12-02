@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { RealtimeApiNotice } from "@/components/shared/realtime-api-notice";
+import { LoadingIndicator } from "@/components/shared/loading-overlay";
 import { apiFailure, readApiFailure, PrapatraApiError, type ApiFailure } from "@/lib/api/errors";
 import { CatFilter } from "./cat-filter";
 import { factsheetSections } from "./sections";
@@ -36,9 +37,10 @@ export function FactsheetFormatDialog({ format, onClose }: { format: FactsheetFo
     void load();
     return () => controller.abort();
   }, [format.id, attempt]);
-  return <Dialog title={format.title} heading={<Badge className={theme.pill}>{format.view === "urban" ? "Urban" : "Rural"}</Badge>} headerClass={theme.card} closeLabel="Close factsheet format" onClose={onClose}>
+  const loading = !tables && !error;
+  return <Dialog title={format.title} loading={loading} heading={<Badge className={theme.pill}>{format.view === "urban" ? "Urban" : "Rural"}</Badge>} headerClass={theme.card} closeLabel="Close factsheet format" onClose={onClose}>
     {error && <RealtimeApiNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />}
-    {!tables && !error && <p role="status">Loading selected format…</p>}
+    {loading && <LoadingIndicator message="Loading factsheet format..." />}
     {tables && <CatFilter sections={factsheetSections(tables, theme)} theme={theme} actions={<FactsheetPdfButton title={`${format.documentTitle} (Format)`} levelLabel={level.label} levelSlug={level.slug} view={format.view} tables={tables} counts={{}} label="Generate PDF" />} />}
   </Dialog>;
 }

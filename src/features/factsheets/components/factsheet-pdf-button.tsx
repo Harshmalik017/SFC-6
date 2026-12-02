@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FileDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingOverlay } from "@/components/shared/loading-overlay";
 import type { FactsheetPdfOptions } from "@/features/factsheets/pdf/factsheet-pdf";
 
 let fontRequest: Promise<NonNullable<FactsheetPdfOptions["fonts"]>> | undefined;
@@ -21,13 +22,22 @@ function pdfFonts() {
 export function FactsheetPdfButton({ label = "Generate Factsheet", ...props }: FactsheetPdfOptions & { label?: string }) {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
+  const busy = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
 
   const downloadPdf = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setGenerating(true);
     setError("");
     try {
-      const { createFactsheetPdf } = await import("@/features/factsheets/pdf/factsheet-pdf");
-      const doc = createFactsheetPdf({ ...props, fonts: await pdfFonts() });
+      const [{ createFactsheetPdf }, fonts] = await Promise.all([
+        import("@/features/factsheets/pdf/factsheet-pdf"), pdfFonts(),
+      ]);
+      // Give the modal a painted frame even when the module and fonts are cached.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      if (!button.current?.isConnected) return;
+      const doc = createFactsheetPdf({ ...props, fonts });
       const url = URL.createObjectURL(doc.output("blob"));
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -41,17 +51,20 @@ export function FactsheetPdfButton({ label = "Generate Factsheet", ...props }: F
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to generate the PDF.");
     } finally {
+      busy.current = false;
       setGenerating(false);
+      requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
     }
   };
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" variant="accent" onClick={downloadPdf} disabled={generating}>
-        {generating ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+      <Button ref={button} type="button" variant="accent" onClick={downloadPdf} disabled={generating}>
+        {generating ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <FileDown aria-hidden="true" className="h-4 w-4" />}
         {generating ? "Generating PDF…" : label}
       </Button>
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+      {generating && <LoadingOverlay message="Generating PDF..." restoreFocus={false} />}
     </div>
   );
 }

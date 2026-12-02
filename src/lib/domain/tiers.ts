@@ -1,6 +1,5 @@
 import { ENTITY_DOMAINS, ENTITY_IDS, type EntityId } from "./entity-domain";
 
-export const YEARS = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"];
 const sections: Record<EntityId, string[]> = {
   "gram-panchayat": ["General information", "Taxes / charges / fees", "Income", "Expenditure", "Scheme funds", "Buildings, roads and bridges", "Staff", "Liabilities", "Assets", "SFC grants", "CFC grants", "Tax arrears"],
   "kshetra-panchayat": ["General information and audit", "Receipts", "Expenditure", "Government schemes", "SFC allocation", "CFC allocation"],

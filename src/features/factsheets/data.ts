@@ -1,4 +1,4 @@
-import { apiEntityPath, apiIdentity, nikayLabel, resolveApiLocation, type ApiLocationIndex } from "../locations/api-locations";
+import { apiEntityPath, nikayLabel } from "../locations/api-locations";
 import { ENTITY_DOMAINS, type EntityId } from "../../lib/domain/entity-domain";
 import { aggregateTables, bodyTables, compactTables, validateBody } from "./indicators";
 import type { Tbl, View } from "./model";
@@ -9,7 +9,6 @@ export type FactsheetScope = {
   district?: string;
   types: EntityId[];
   target?: { entityId: string; entityType: EntityId };
-  locations?: ApiLocationIndex;
   view: View;
   forms?: number[];
 };
@@ -21,17 +20,6 @@ export type FactsheetData = {
   entity?: PrapatraEntityData["entity"];
   district?: string;
 };
-
-export function factsheetScope(path: string, view: View, locations?: ApiLocationIndex): FactsheetScope {
-  const identity = apiIdentity(path);
-  if (identity) return { path, target: identity, types: [identity.entityType], view: identity.entityType === "nagar-nikay" ? "urban" : "rural" };
-  if (!locations) throw new Error("API locations must be loaded before resolving a district or legacy link.");
-  const resolved = resolveApiLocation(locations, path);
-  if (resolved.kind === "unavailable") throw new Error(resolved.message);
-  if (resolved.kind === "district") return { path, district: resolved.district, view, locations, types: view === "urban" ? ["nagar-nikay"] : ["jila-panchayat"] };
-  const { entityId, entityType } = resolved.location.entity;
-  return { path, target: { entityId, entityType }, types: [entityType], view: entityType === "nagar-nikay" ? "urban" : "rural" };
-}
 
 export function buildFactsheetData(
   scope: FactsheetScope,

@@ -152,7 +152,7 @@ test("response parser rejects an unsupported entity type", () => {
   );
 });
 
-const { bodyTables, formTemplates, aggregateTables, calculatedTables, compactTables, factsheetTemplates } = loadTs("src/features/factsheets/indicators.ts");
+const { bodyTables, aggregateTables, calculatedTables, compactTables } = loadTs("src/features/factsheets/indicators.ts");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/prapatra-contract.json"), "utf8"));
 const item = (label, values, unit) => ({ head: "", subHead: null, labelHi: label, label, values, unit });
 const form = (formNo, items, unit = "INR", columns = [{ key: "2024-25" }]) => ({ formNo, title: `Form ${formNo}`, titleHi: "", unit, columns, items });
@@ -162,8 +162,6 @@ test("factsheets include every API form, input and summary without using catalog
   for (const category of catalog) {
     const data = body(category.id, "Example", category.forms);
     const tables = bodyTables(data);
-    const templates = formTemplates(category.id, category.forms);
-    assert.equal(templates.length, category.forms.length);
     for (const source of category.forms) {
       const table = tables.find((table) => table.id === `${category.id}-form-${source.formNo}`);
       assert.equal(table.rows.length, source.items.length + (source.total ? 1 : 0) + Object.keys(source.check ?? {}).length);
@@ -173,7 +171,6 @@ test("factsheets include every API form, input and summary without using catalog
         assert.deepEqual(table.data[index], columns.map((column) => displayValue(source.items[index], column.key).display));
       }
     }
-    assert.ok(templates.every((table) => table.data.every((row) => row.every((value) => value === "Not loaded"))));
   }
 });
 
@@ -197,8 +194,6 @@ test("factsheets include more key indicators and all five comparison years witho
     const receiptsForm = category.id === "kshetra-panchayat" ? 2 : category.id === "nagar-nikay" ? 5 : 3;
     const receipts = tables.find((table) => table.id.endsWith(`-form-${receiptsForm}`));
     assert.deepEqual(receipts.columnKeys, ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"]);
-    assert.ok(factsheetTemplates(category.id, category.forms).every((table) => table.data.flat().every((value) => value === "-")));
-    assert.ok(factsheetTemplates(category.id, category.forms).some((table) => table.unit === "%" && table.rows.length > 0));
   }
 });
 

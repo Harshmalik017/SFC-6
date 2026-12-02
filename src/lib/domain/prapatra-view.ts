@@ -136,11 +136,3 @@ export function headerGroups(columns: HeaderColumn[]) {
   }
   return groups;
 }
-
-export function hasReportedValues(form: PrapatraForm) {
-  return form.items.some(
-    (item) =>
-      item.values &&
-      Object.values(item.values).some((value) => value !== null && value !== undefined),
-  );
-}

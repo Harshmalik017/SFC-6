@@ -1,6 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowLeft, Building2, ChevronRight, TreePine } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CatFilter } from "@/features/factsheets/components/cat-filter";
 import { FactsheetPdfButton } from "@/features/factsheets/components/factsheet-pdf-button";
@@ -8,11 +7,11 @@ import { LevelIcon } from "@/components/shared/level-icon";
 import { resolve, type Level, type View } from "@/features/factsheets/model";
 import type { Counts } from "@/lib/domain/numbers";
 import { factsheetSections } from "./sections";
-export type Crumb = { label: string; href?: string };
-export function Factsheet({ level, title, crumbs, preview, view = "rural", counts = {}, hideTitle = false, hideHeader = false, dataPath, children }: { level: Level; title: string; crumbs: Crumb[]; preview?: boolean; view?: View; counts?: Counts; hideTitle?: boolean; hideHeader?: boolean; dataPath?: string; children?: React.ReactNode }) {
-  const { tables } = resolve(level, view, counts);
+import { FactsheetViewSwitcher } from "./factsheet-view-switcher";
+type Crumb = { label: string; href?: string };
+export function Factsheet({ level, title, crumbs, view = "rural", counts = {}, hideHeader = false, dataPath, children }: { level: Level; title: string; crumbs: Crumb[]; view?: View; counts?: Counts; hideHeader?: boolean; dataPath?: string; children?: React.ReactNode }) {
+  const { tables } = resolve(level, view);
   const palette = level.theme ?? { hero: "from-orange-600 via-orange-500 to-amber-400", pill: "bg-amber-100 text-amber-950 ring-amber-200", accent: "text-amber-300", heading: "text-orange-800", card: "from-amber-300/20 via-orange-100/55 to-[#fffaf0]", glow: "shadow-orange-500/15" };
-  const isState = level.slug === "state";
   const isDistrict = level.slug === "district";
   const backCrumb = [...crumbs].reverse().find((crumb) => crumb.href);
   const sections = factsheetSections(tables, palette, counts);
@@ -23,43 +22,19 @@ export function Factsheet({ level, title, crumbs, preview, view = "rural", count
         {crumbs.map((c) => <span key={c.label} className="flex items-center gap-1">{c.href ? <Link prefetch={false} href={c.href} className="transition hover:text-orange-700 hover:underline">{c.label}</Link> : c.label}<ChevronRight className="h-3 w-3" /></span>)}
         <span className="pr-2 font-semibold text-amber-950">{title}</span>
       </nav>}
-      {!hideHeader && <div className={`relative overflow-hidden rounded-[30px] border border-white/65 bg-gradient-to-br ${palette.hero} p-6 ${isState ? "min-h-[230px] text-amber-950 sm:min-h-[260px] sm:p-8" : "text-white"} shadow-clay-feature ${palette.glow}`}>
-        {isState && (
-          <>
-            <Image
-              src="/images/uttar-pradesh-dashboard-hero.png"
-              alt=""
-              fill
-              priority
-              sizes="(max-width: 1280px) 100vw, 1280px"
-              className="object-cover object-[68%_center] sm:object-center"
-            />
-            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#fff8e8]/95 via-[#fff8e8]/85 to-[#fff8e8]/10 sm:via-[#fff8e8]/75" />
-          </>
-        )}
+      {!hideHeader && <div className={`relative overflow-hidden rounded-[30px] border border-white/65 bg-gradient-to-br ${palette.hero} p-6 text-white shadow-clay-feature ${palette.glow}`}>
         <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
-            <div className={`rounded-[20px] border p-3 shadow-clay-soft ${isState ? "border-orange-900/10 bg-white/65" : "border-white/35 bg-white/15"}`}><LevelIcon k={level.icon} className={`h-8 w-8 ${isState ? "text-orange-700" : palette.accent}`} /></div>
+            <div className="rounded-[20px] border border-white/35 bg-white/15 p-3 shadow-clay-soft"><LevelIcon k={level.icon} className={`h-8 w-8 ${palette.accent}`} /></div>
             <div className="min-w-0">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <h1 className={`${hideTitle ? "sr-only" : "break-words text-2xl font-bold tracking-tight md:text-3xl"}`}>{title}</h1>
+                <h1 className="break-words text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
                 <Badge className={`${palette.pill} ring-1`}>{level.label} factsheet</Badge>
-                {preview && <Badge variant="warn" className="border-white/20 bg-white/15 text-white ring-1 ring-white/20">Format preview</Badge>}
               </div>
               {level.blurb && <p className="max-w-2xl text-sm text-orange-50/90">{level.blurb}</p>}
-              {isState && <p className="mt-2 max-w-md text-sm leading-relaxed text-amber-950/75">Explore local-government factsheets across Uttar Pradesh, from rural communities to urban centres.</p>}
             </div>
           </div>
-          {isDistrict && (
-            <div className="flex w-fit items-center gap-1 rounded-2xl border border-white/25 bg-white/15 p-1.5 shadow-clay-soft" role="group" aria-label="Factsheet view">
-              {(["rural", "urban"] as View[]).map((area) => (
-                <Link prefetch={false} key={area} href={`?view=${area}`} scroll={false} aria-current={area === view ? "page" : undefined} className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${area === view ? "bg-white text-amber-950 shadow-clay-button" : "text-white/80 hover:bg-white/10 hover:text-white"}`}>
-                  {area === "rural" ? <TreePine className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
-                  {area === "rural" ? "Rural" : "Urban"}
-                </Link>
-              ))}
-            </div>
-          )}
+          {isDistrict && <FactsheetViewSwitcher view={view} />}
         </div>
       </div>}
       {children}

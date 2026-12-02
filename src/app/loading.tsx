@@ -1,3 +1,5 @@
+import { LoadingOverlay } from "@/components/shared/loading-overlay";
+
 export default function Loading() {
-  return <p role="status" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">Loading selected page…</p>;
+  return <LoadingOverlay message="Loading selected page..." restoreFocus={false} />;
 }

@@ -1,5 +1,11 @@
 # Change log
 
+## Factsheet cleanup and loading
+- Removed verified-unused scope helpers, types, exports, KPI/check metadata, superseded template generators and unreachable factsheet presentation options.
+- Centralized comparison years while retaining documented APIs, compatibility routes, blank layouts, calculations, fonts and PDF rendering.
+- Added shared full-screen circular loading for navigation, Rural/Urban switching, format/form/indicator previews and PDF generation.
+- Kept cancellable requests, error/retry, reduced motion and focus restoration; prevented duplicate PDF actions and ensured cached generation paints a busy state.
+
 ## Route cleanup
 - Removed About, Geography and the standalone Formats redirect, including their menu links and route-specific documentation.
 - Factsheet format browsing and downloads remain available within Reports.

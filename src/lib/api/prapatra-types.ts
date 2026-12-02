@@ -103,14 +103,6 @@ export type PrapatraResponse = {
   generatedAt: string;
 };
 
-export type PrapatraApiErrorBody = {
-  error: {
-    status: number;
-    code: string;
-    message: string;
-  };
-};
-
 export type PrapatraQuery = {
   district?: string;
   entityId?: string | string[];
@@ -123,8 +115,6 @@ export type PrapatraQuery = {
   pageSize?: number;
   cursor?: string;
 };
-
-export type PrapatraFixture = PrapatraResponse;
 
 export function isPrapatraEntityType(value: string): value is PrapatraEntityType {
   return PRAPATRA_ENTITY_TYPES.some((type) => type === value);

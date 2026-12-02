@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { LevelIcon } from "@/components/shared/level-icon";
 import { RealtimeApiNotice } from "@/components/shared/realtime-api-notice";
+import { LoadingIndicator } from "@/components/shared/loading-overlay";
 import { apiFailure, readApiFailure, PrapatraApiError, type ApiFailure } from "@/lib/api/errors";
 import { ENTITY_DOMAINS, ENTITY_IDS, type EntityId } from "@/lib/domain/entity-domain";
 import { parsePrapatraResponse, type PrapatraForm } from "@/lib/api/prapatra-types";
@@ -56,7 +57,9 @@ function CatalogDialog({ type, mode, onClose }: { type: EntityId; mode: "forms" 
     void load();
     return () => controller.abort();
   }, [type, number, attempt]);
-  return <Dialog title={ENTITY_DOMAINS[type].label} heading={<p className="text-xs">{mode === "forms" ? "View forms" : "All indicators"} · {ENTITY_DOMAINS[type].formCount} documented forms</p>} onClose={onClose}>
+  const loading = !form && !error;
+  return <Dialog title={ENTITY_DOMAINS[type].label} loading={loading} heading={<p className="text-xs">{mode === "forms" ? "View forms" : "All indicators"} · {ENTITY_DOMAINS[type].formCount} documented forms</p>} closeLabel="Close preview" onClose={onClose}>
+    {loading ? <LoadingIndicator message={mode === "forms" ? "Loading form..." : "Loading indicators..."} /> : <>
     <label className="grid gap-1 text-sm font-semibold">Form
       <select value={number} onChange={(event) => setNumber(Number(event.target.value))} className="h-11 rounded-xl border border-amber-200 bg-white px-3 text-amber-950">
         {Array.from({ length: ENTITY_DOMAINS[type].formCount }, (_, index) => <option key={index} value={index + 1}>Form {index + 1}</option>)}
@@ -64,11 +67,11 @@ function CatalogDialog({ type, mode, onClose }: { type: EntityId; mode: "forms" 
     </label>
     <p className="text-xs leading-relaxed text-amber-900">This preview shows fields from an example department record. It may not include every field. Figures are not displayed.</p>
     {error && <RealtimeApiNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />}
-    {!form && !error && <p role="status">Loading selected form…</p>}
     {form && (mode === "forms" ? <PrapatraFormTable key={number} form={form} language="both" entityId={type} showDownloads={false} mode="schema" /> : <section>
       <h3 className="mb-3 font-semibold">{form.title || form.titleHi}</h3>
       <ol className="grid gap-2 sm:grid-cols-2">{form.items.map((item, index) => <li key={index} className="flex items-start gap-2 rounded-xl bg-white/70 p-3 text-xs leading-relaxed"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{item.label}<span className="block" lang="hi">{item.labelHi}</span></span></li>)}</ol>
     </section>)}
+    </>}
   </Dialog>;
 }
 

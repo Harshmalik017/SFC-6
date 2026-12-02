@@ -21,11 +21,14 @@ To avoid a running server's `.next`, set `NEXT_BUILD_DIR=.next-check` for a coor
 - Rural District = ZP own accounts; NN grouping retains unclassified bodies and explicit coverage.
 - All 49 contract form shapes, selected indicators, seven formats and bilingual PDF rendering.
 - PDF source/calculation cards, wide-column panels, portrait bounds, headers/footers, font coverage and Indic shaping.
+- Server-rendered route loading visibility, accessible circular status and cancellable versus non-cancellable dialog actions.
 - CSV quoting/Unicode/formula neutralization; JSON fidelity; existing Excel-compatible export.
 
 ## Browser checks
 Home; every factsheet hierarchy; Rural/Urban District; Reports; seven format dialogs; information note; legacy redirects. Check 320/375/768/1024/1440 widths, long bilingual labels, zoom, keyboard select/menu/dialog behavior, focus return and table scrolling.
 
 Inspect actual browser/upstream requests and initial server HTML, not only visible values. Successful live-data validation additionally requires a securely configured token.
+
+With controlled delays, check route and Rural/Urban query loading, all seven format previews, form/indicator switching, cancellation and error/retry. Verify full-screen bounds, reduced motion, focus containment during replacement and focus return after close. Exercise PDF loading above an existing modal, a font-load failure, and cached-font generation: visible painted busy frames, one PDF for duplicate actions, valid PDF output and no stuck overlay. Synthetic API checks do not establish live department-data availability.
 
 Pre-refactor deterministic PDF baselines are session verification artifacts, not memory-bank payloads. Compare identical inputs/fonts/date when checking renderer parity. Updated API provenance copy is content, not a redesign.
