@@ -28,7 +28,7 @@ const normalize = (value: string) =>
     .normalize("NFKD")
     .toLowerCase()
     .replace(/jila panchayat|zila panchayat|nagar (nigam|palika parishad|panchayat)/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim();
 
 function compatibleType(entity: PrapatraEntity, candidate: LocationCandidate) {
@@ -59,6 +59,7 @@ export function reconcileEntity(
   }
   const entityDistrict = normalize(entity.district);
   const entityName = normalize(entity.name);
+  if (!entityDistrict || !entityName) return { entity, candidates: [], status: "unresolved" };
   const matches = candidates.filter(
     (candidate) =>
       compatibleType(entity, candidate) &&

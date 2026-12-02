@@ -12,11 +12,13 @@ export type FactsheetPdfOptions = {
   view?: View;
   tables: Tbl[];
   counts: Counts;
+  fonts?: { regular: string; bold: string };
 };
 
 const palettes: Record<string, Palette> = {
   state: { primary: [234, 88, 12], light: [255, 247, 237], text: [124, 45, 18] },
   district: { primary: [190, 24, 54], light: [255, 241, 242], text: [136, 19, 55] },
+  "jila-panchayat": { primary: [190, 24, 54], light: [255, 241, 242], text: [136, 19, 55] },
   block: { primary: [5, 120, 87], light: [236, 253, 245], text: [6, 78, 59] },
   "gram-panchayat": { primary: [2, 132, 199], light: [240, 249, 255], text: [7, 89, 133] },
   "nagar-nikay": { primary: [124, 58, 237], light: [250, 245, 255], text: [88, 28, 135] },
@@ -118,8 +120,15 @@ function icon(doc: jsPDF, name: Icon, x: number, y: number, size: number, color:
   }
 }
 
-export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables, counts }: FactsheetPdfOptions) {
+export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables, counts, fonts }: FactsheetPdfOptions) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const font = fonts ? "NotoSansDevanagari" : "helvetica";
+  if (fonts) {
+    doc.addFileToVFS("NotoSansDevanagari-Regular.ttf", fonts.regular);
+    doc.addFont("NotoSansDevanagari-Regular.ttf", font, "normal");
+    doc.addFileToVFS("NotoSansDevanagari-Bold.ttf", fonts.bold);
+    doc.addFont("NotoSansDevanagari-Bold.ttf", font, "bold");
+  }
   const palette = palettes[levelSlug] ?? palettes.state;
   const width = doc.internal.pageSize.getWidth();
   const height = doc.internal.pageSize.getHeight();
@@ -139,7 +148,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
     if (cursorY + space > bottom) newPage();
   };
   const pill = (value: string, x: number, y: number) => {
-    doc.setFont("helvetica", "bold");
+    doc.setFont(font, "bold");
     doc.setFontSize(8);
     const pillWidth = doc.getTextWidth(value) + 15;
     doc.setFillColor(...palette.primary);
@@ -155,7 +164,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
   doc.roundedRect(margin + 5, 23, 14, 14, 4, 4, "F");
   icon(doc, "location", margin + 8, 26, 8, [255, 255, 255]);
   doc.setTextColor(...palette.text);
-  doc.setFont("helvetica", "bold");
+  doc.setFont(font, "bold");
   doc.setFontSize(7.5);
   doc.text("SIXTH STATE FINANCE COMMISSION", margin + 23, 21);
   doc.setFontSize(20);
@@ -165,7 +174,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
     titleLines = doc.splitTextToSize(text(title), contentWidth - 66);
   }
   doc.text(titleLines, margin + 23, 30);
-  doc.setFont("helvetica", "normal");
+  doc.setFont(font, "normal");
   doc.setFontSize(9);
   doc.text(`${levelLabel} factsheet`, margin + 23, 44);
   if (activeView) pill(activeView === "urban" ? "Urban" : "Rural", width - margin - 5, 17);
@@ -177,39 +186,54 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
     if (data.cursor) lastTableY = data.cursor.y;
   };
 
+  const printTables = tables.flatMap((table) => {
+    const panels = Math.max(1, Math.ceil(table.cols.length / 4));
+    return Array.from({ length: panels }, (_, index) => ({
+      ...table,
+      title: `${table.title}${panels > 1 ? ` (${index + 1}/${panels})` : ""}`,
+      cols: table.cols.slice(index * 4, index * 4 + 4),
+      data: table.data?.map((row) => row.slice(index * 4, index * 4 + 4)),
+      columnOffset: index * 4,
+      calculations: index === panels - 1,
+    }));
+  });
   for (const category of CATS) {
-    for (const table of tables.filter((item) => item.cat === category)) {
-      reserve(43);
+    for (const table of printTables.filter((item) => item.cat === category)) {
+      doc.setFont(font, "bold");
+      doc.setFontSize(10);
+      const headingLines: string[] = doc.splitTextToSize(text(table.title), contentWidth - 16);
+      const headingHeight = 14 + headingLines.length * 4.5;
+      reserve(headingHeight + 23);
       const rows = table.rows.map(nr);
-      const calculations = rows.filter((row) => row.n && row.d);
+      const calculations = table.calculations ? rows.filter((row) => row.n && row.d) : [];
       const heading = (data: HookData) => {
         if (!data.cursor) return;
-        const top = data.cursor.y - 20;
+        const top = data.cursor.y - headingHeight;
         doc.setFillColor(...palette.light);
-        doc.roundedRect(margin, top, contentWidth, 18, 3, 3, "F");
+        doc.roundedRect(margin, top, contentWidth, headingHeight - 2, 3, 3, "F");
         icon(doc, categoryIcons[category], margin + 3, top + 5, 6, palette.primary);
         doc.setTextColor(...palette.primary);
-        doc.setFont("helvetica", "bold");
+        doc.setFont(font, "bold");
         doc.setFontSize(7);
         doc.text(category.toUpperCase(), margin + 12, top + 5);
         doc.setTextColor(...palette.text);
         doc.setFontSize(10);
-        doc.text(text(table.title), margin + 12, top + 12);
+        doc.text(headingLines, margin + 12, top + 11);
       };
       autoTable(doc, {
-        startY: cursorY + 20,
-        margin: { left: margin, right: margin, top: 55, bottom: 19 },
+        startY: cursorY + headingHeight,
+        margin: { left: margin, right: margin, top: 35 + headingHeight, bottom: 19 },
         head: [["Indicator", "Unit", ...table.cols.map(text)]],
-        body: rows.map((row) => [
-          text(row.l),
+        body: rows.map((row, rowIndex) => [
+          text([row.l, table.contexts?.[rowIndex]].filter(Boolean).join("\n")),
           text(row.u ?? table.unit),
           ...table.cols.map((column, index) => text(
-            counts[`${row.l}::${column}`] ?? (index === 0 ? counts[row.l] : undefined) ?? "-",
+            table.data?.[rowIndex]?.[index] ?? counts[`${row.l}::${column}`] ?? (table.columnOffset + index === 0 ? counts[row.l] : undefined) ?? "-",
           )),
         ]),
         theme: "plain",
         styles: {
-          font: "helvetica", fontSize: 8, cellPadding: 2.5,
+          font, fontSize: 8, cellPadding: 2.5,
           textColor: [61, 43, 31], overflow: "linebreak",
           lineWidth: { bottom: 0.15 }, lineColor: [233, 227, 220],
         },
@@ -227,6 +251,17 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
         },
       });
       cursorY = lastTableY + 4;
+      if (table.src || table.note) {
+        reserve(15);
+        autoTable(doc, {
+          startY: cursorY, margin: { left: margin, right: margin, top: 35, bottom: 19 },
+          body: [[text([table.src, table.note].filter(Boolean).join("\n"))]],
+          theme: "plain",
+          styles: { font, fontSize: 7, cellPadding: 2, textColor: [100, 91, 82], overflow: "linebreak" },
+          didDrawPage: trackTableEnd,
+        });
+        cursorY = lastTableY + 4;
+      }
       if (calculations.length) {
         reserve(29);
         autoTable(doc, {
@@ -238,7 +273,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
           ]),
           theme: "plain",
           styles: {
-            font: "helvetica", fontSize: 7, cellPadding: 3.5,
+            font, fontSize: 7, cellPadding: 3.5,
             textColor: [12, 74, 110], fillColor: [240, 249, 255],
             valign: "middle", overflow: "linebreak",
           },
@@ -280,7 +315,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
       doc.setFillColor(...palette.light);
       doc.roundedRect(margin, 13, contentWidth, 13, 3, 3, "F");
       icon(doc, "location", margin + 3, 16, 5, palette.primary);
-      doc.setFont("helvetica", "bold");
+      doc.setFont(font, "bold");
       doc.setFontSize(9);
       doc.setTextColor(...palette.text);
       const headerLines: string[] = doc.splitTextToSize(`${text(title)} | ${levelLabel} factsheet`, contentWidth - 48);
@@ -290,7 +325,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
     doc.setDrawColor(...palette.primary);
     doc.setLineWidth(0.3);
     doc.line(margin, height - 14, width - margin, height - 14);
-    doc.setFont("helvetica", "normal");
+    doc.setFont(font, "normal");
     doc.setFontSize(6.5);
     doc.setTextColor(110, 100, 91);
     doc.text(`${page} / ${pages}`, width - margin, height - 9, { align: "right" });

@@ -32,7 +32,6 @@ const categories = catalog as CatalogCategory[];
 const levelForCategory = (id: string) =>
   LEVELS.find((item) => item.slug === (
     id === "kshetra-panchayat" ? "block" :
-    id === "jila-panchayat" ? "district" :
     id
   )) as Level;
 
@@ -103,7 +102,7 @@ function CatalogDialog({
                     ? "Factsheet format"
                     : "View forms"}
             </p>
-            <h2 id="catalog-dialog-title" className="truncate text-lg font-bold text-amber-950">{category.label}</h2>
+            <h2 id="catalog-dialog-title" className="break-words text-lg font-bold leading-snug text-amber-950">{category.label}</h2>
             <p className="text-xs text-amber-900/60">
               {category.forms.length} Prapatra forms · {category.forms.reduce((total, form) => total + form.indicatorCount, 0)} supplied input rows
             </p>
@@ -180,6 +179,7 @@ function CatalogDialog({
           </section>
         ) : mode === "factsheet" ? (
           <section className="space-y-3">
+              <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-950">A short selection of key indicators from {category.label} forms. Full forms and all input fields remain available in View forms. Calculations use matching department source fields when available.</p>
               {CATS.filter((categoryName) => tables.some((table) => table.cat === categoryName)).map((categoryName) => (
                 <section key={categoryName} className="space-y-2">
                   <h4 className={`border-b border-amber-200/80 pb-1.5 text-sm font-bold ${level.theme?.heading ?? "text-orange-800"}`}>{categoryName}</h4>
@@ -190,12 +190,12 @@ function CatalogDialog({
                           <h5 className="text-sm font-bold text-amber-950">{table.title}</h5>
                           <Badge variant="outline" className="shrink-0">{table.rows.length}</Badge>
                         </div>
-                        <p className="mt-1 text-[11px] text-amber-900/55">{table.unit}{table.cols.length ? ` · ${table.cols.join(" · ")}` : ""}</p>
+                        <p className="mt-1 break-words text-xs leading-relaxed text-amber-900">{table.unit}{table.cols.length ? ` · ${table.cols.join(" · ")}` : ""}</p>
                         <ul className="mt-3 space-y-1.5">
                           {table.rows.map((row, index) => (
                             <li key={`${table.id}-${index}`} className="flex items-start gap-2 text-xs leading-relaxed text-amber-950/75">
-                              <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${level.theme?.accent ?? "text-orange-700"}`} />
-                              {typeof row === "string" ? row : row[0]}
+                              <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${level.theme?.heading ?? "text-orange-700"}`} />
+                              <span className="min-w-0 break-words">{typeof row === "string" ? row : row[0]}{table.contexts?.[index] && <span className="mt-1 block text-xs leading-relaxed text-amber-900">{table.contexts[index]}</span>}</span>
                             </li>
                           ))}
                         </ul>
@@ -346,7 +346,7 @@ export function FactsheetFormatsBrowser() {
                 </Button>
                 <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "factsheet" })}>
                   <BookOpen className="h-4 w-4" />
-                  Factsheet Format
+                  Factsheet
                 </Button>
                 <Button variant="outline" className="w-full" onClick={() => setSelected({ id: category.id, mode: "forms" })}>
                   <FileText className="h-4 w-4" />

@@ -24,6 +24,9 @@ function loadTs(relativePath) {
   const module = { exports: {} };
   cache.set(filename, module);
   const localRequire = (specifier) => {
+    if (specifier === "server-only") return {};
+    if (specifier.endsWith(".json")) return require(path.resolve(path.dirname(filename), specifier));
+    if (specifier.startsWith(".")) return loadTs(path.relative(root, path.resolve(path.dirname(filename), `${specifier}.ts`)));
     if (specifier.startsWith("@/")) return loadTs(`${specifier.slice(2)}.ts`);
     return require(specifier);
   };
@@ -176,4 +179,177 @@ test("response parser rejects an unsupported entity type", () => {
     () => parsePrapatraResponse({ ...response, entityType: "urban-local-body" }),
     /supported entity type/,
   );
+});
+
+const { bodyTables, formTemplates, aggregateTables, calculatedTables, compactTables, factsheetTemplates } = loadTs("lib/prapatra-factsheet.ts");
+const { factsheetScope, buildFactsheetData } = loadTs("lib/factsheet-data.ts");
+const catalog = JSON.parse(fs.readFileSync(path.join(root, "data/prapatra-catalog.json"), "utf8"));
+const item = (label, values, unit) => ({ head: "", subHead: null, labelHi: label, label, values, unit });
+const form = (formNo, items, unit = "INR", columns = [{ key: "2024-25" }]) => ({ formNo, title: `Form ${formNo}`, titleHi: "", unit, columns, items });
+const body = (entityType, name, forms, entityId = name) => ({ entity: { entityId, entityType, name, district: "Bareilly" }, forms });
+
+test("factsheets include every API form, input and summary without using catalogue sample values", () => {
+  for (const category of catalog) {
+    const data = body(category.id, "Example", category.forms);
+    const tables = bodyTables(data);
+    const templates = formTemplates(category.id);
+    assert.equal(templates.length, category.forms.length);
+    for (const source of category.forms) {
+      const table = tables.find((table) => table.id === `${category.id}-form-${source.formNo}`);
+      assert.equal(table.rows.length, source.items.length + (source.total ? 1 : 0) + Object.keys(source.check ?? {}).length);
+      assert.equal(table.data.length, table.rows.length);
+      const columns = headerColumns(source, "en");
+      for (let index = 0; index < source.items.length; index++) {
+        assert.deepEqual(table.data[index], columns.map((column) => displayValue(source.items[index], column.key).display));
+      }
+    }
+    assert.ok(templates.every((table) => table.data.every((row) => row.every((value) => value === "Not loaded"))));
+  }
+});
+
+test("missing forms remain explicitly unreported and summary-only columns are retained", () => {
+  const source = form(3, [item("Grand total", { "2024-25": 0 })]);
+  source.check = { balance: { labelHi: "Balance", label: "Balance", values: { extra: 7 } } };
+  const tables = bodyTables(body("gram-panchayat", "Example", [source]));
+  const table = tables.find((table) => table.id.endsWith("-form-3"));
+  assert.ok(table.cols.includes("extra"));
+  assert.equal(table.data[0][0], "0");
+  assert.equal(table.data[1][1], "7");
+  assert.ok(tables.find((table) => table.id.endsWith("-form-2")).data.flat().every((value) => value === "Not reported"));
+});
+
+test("short factsheets select key indicators and recent periods without catalogue sample values", () => {
+  for (const category of catalog) {
+    const tables = compactTables(category.id, bodyTables(body(category.id, "Example", category.forms)));
+    assert.ok(tables.length <= 8);
+    assert.ok(tables.reduce((count, table) => count + table.rows.length, 0) <= 20);
+    assert.ok(tables.every((table) => table.cols.length <= 3));
+    assert.ok(tables.every((table) => table.data.length === table.rows.length));
+    const receiptsForm = category.id === "kshetra-panchayat" ? 2 : category.id === "nagar-nikay" ? 5 : 3;
+    const receipts = tables.find((table) => table.id.endsWith(`-form-${receiptsForm}`));
+    assert.deepEqual(receipts.columnKeys, ["2023-24", "2024-25"]);
+    assert.ok(factsheetTemplates(category.id).every((table) => table.data.flat().every((value) => value === "Not loaded")));
+  }
+});
+
+test("short factsheets keep missing selected fields explicit and preserve zero values", () => {
+  const source = form(3, [item("Grand total", { "2024-25": 0 })]);
+  const tables = compactTables("gram-panchayat", bodyTables(body("gram-panchayat", "Example", [source])));
+  const receipts = tables.find((table) => table.id.endsWith("-form-3"));
+  assert.equal(receipts.data[0][0], "0");
+  assert.equal(receipts.rows.length, 3);
+  assert.ok(receipts.data.slice(1).flat().every((value) => value === "Not reported"));
+  assert.match(receipts.note, /expected source labels/);
+});
+
+test("calculated ratios normalize currency and never turn missing or zero denominators into zero", () => {
+  const forms = [
+    form(2, [item("Own source - subtotal", { "2024-25": 10 }), item("Grand total", { "2024-25": 100 })], "INR_LAKH"),
+    form(3, [item("Grand total", { "2024-25": 5000 })], "INR_THOUSAND"),
+  ];
+  assert.deepEqual(calculatedTables("kshetra-panchayat", forms)[0].data, [["10"], ["50"]]);
+  forms[0].items[1].values["2024-25"] = 0;
+  assert.deepEqual(calculatedTables("kshetra-panchayat", forms)[0].data, [["Unavailable"], ["Unavailable"]]);
+  forms[0].items[1].values["2024-25"] = null;
+  assert.equal(calculatedTables("kshetra-panchayat", forms)[0].data[0][0], "Unavailable");
+  forms[0].items.push(item("Own source - subtotal", { "2024-25": 999 }));
+  assert.equal(calculatedTables("kshetra-panchayat", forms)[0].rows.length, 1);
+});
+
+test("district sums normalize money, retain zero and coverage, and exclude percentages and rates", () => {
+  const columns = [{ key: "2024-25" }, { key: "ownPct" }];
+  const a = body("kshetra-panchayat", "A", [form(2, [item("Grand total", { "2024-25": 100, ownPct: 20 })], "INR_THOUSAND", columns)]);
+  const b = body("kshetra-panchayat", "B", [form(2, [item("Grand total", { "2024-25": 2, ownPct: 30 })], "INR_LAKH", columns)]);
+  const totals = aggregateTables("kshetra-panchayat", [a, b], 3, "KP").tables;
+  const receipts = totals.find((table) => table.id.endsWith("-form-2"));
+  assert.deepEqual(receipts.data, [["3 [2/3]", "Body-level only"]]);
+  a.forms[0].items[0].values["2024-25"] = 0;
+  b.forms[0].items[0].values["2024-25"] = null;
+  assert.equal(aggregateTables("kshetra-panchayat", [a, b], 3, "KP").tables.find((table) => table.id.endsWith("-form-2")).data[0][0], "0 [1/3]");
+  const rate = body("gram-panchayat", "A", [form(2, [item("Tax rate", { "2024-25": 5 })])]);
+  assert.equal(aggregateTables("gram-panchayat", [rate], 1, "GP").tables.find((table) => table.id.endsWith("-form-2")).data[0][0], "Body-level only");
+});
+
+test("schema mismatches and duplicate revisions cannot silently contaminate totals", () => {
+  const a = body("kshetra-panchayat", "A", [form(2, [item("Grand total", { "2024-25": 10 })])]);
+  const b = body("kshetra-panchayat", "B", [form(2, [item("Different source", { "2024-25": 100 })])]);
+  const result = aggregateTables("kshetra-panchayat", [a, b], 2, "KP");
+  assert.ok(result.warnings.some((warning) => warning.includes("incompatible schemas")));
+  assert.match(result.tables.find((table) => table.id.endsWith("-form-2")).data[0][0], /\[1\/2\]/);
+  assert.throws(() => bodyTables({ ...a, forms: [a.forms[0], a.forms[0]] }), /Duplicate Form/);
+});
+
+test("district percentages use paired component sums, not an average of body percentages", () => {
+  const record = (name, own, total) => body("kshetra-panchayat", name, [
+    form(2, [item("Own source - subtotal", { "2024-25": own }), item("Grand total", { "2024-25": total })]),
+  ]);
+  const a = record("A", 5, 10);
+  const b = record("B", 15, 90);
+  const c = record("C", null, 1000);
+  const table = aggregateTables("kshetra-panchayat", [a, b, c], 4, "KP").tables.find((table) => table.id === "KP-calculated");
+  assert.equal(table.data[0][0], "20 [2/4]");
+});
+
+const locations = [
+  { code: 1, name: "Bareilly", district: "Bareilly", entityType: "jila-panchayat", route: "/district/bareilly" },
+  { code: 2, name: "Aaspur", district: "Bareilly", block: "A", entityType: "gram-panchayat", route: "/gp/bareilly/a/aaspur" },
+  { code: 3, name: "A", district: "Bareilly", entityType: "kshetra-panchayat", route: "/block/bareilly/a" },
+];
+const page = (type, data) => ({ ...response, entityType: type, data, page: { pageSize: 200, returned: data.length, nextCursor: null } });
+
+test("rural district uses ZP forms while block, village and urban use their own form types", () => {
+  const district = factsheetScope("/district/bareilly", "rural", locations);
+  assert.deepEqual(district.types, ["jila-panchayat"]);
+  assert.equal(district.target.route, "/district/bareilly");
+  assert.deepEqual(factsheetScope("/block/bareilly/a", "rural", locations).types, ["kshetra-panchayat"]);
+  const own = factsheetScope("/jila-panchayat/bareilly", "rural", locations);
+  assert.equal(own.target.entityType, "jila-panchayat");
+  assert.deepEqual(factsheetScope("/district/bareilly", "urban", locations).types, ["nagar-nikay"]);
+  const zp = body("jila-panchayat", "Bareilly", [form(3, [item("Grand total (as printed in source)", { "2024-25": 29 })])]);
+  const districtResult = buildFactsheetData(district, [page("jila-panchayat", [zp])], locations);
+  assert.ok(districtResult.tables.every((table) => table.id.startsWith("jila-panchayat-")));
+  assert.equal(districtResult.tables.find((table) => table.id.endsWith("-form-3")).data[0][0], "29");
+  const scope = factsheetScope("/gp/bareilly/a/aaspur", "rural", locations);
+  const record = body("gram-panchayat", "Aaspur", [form(3, [item("Grand total", { "2024-25": 17 })])]);
+  const result = buildFactsheetData(scope, [page("gram-panchayat", [record])], locations);
+  assert.equal(result.tables.find((table) => table.id.endsWith("-form-3")).data[0][0], "17");
+  assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [record, record])], locations), /Duplicate API body/);
+  const ambiguous = [...locations, { ...locations[1], code: 4, route: "/gp/bareilly/b/aaspur" }];
+  assert.throws(() => buildFactsheetData(scope, [page("gram-panchayat", [record])], ambiguous), /No uniquely matched/);
+});
+
+test("Hindi names do not collapse into an empty crosswalk identity", () => {
+  const candidate = { ...locations[1], name: "अलग" };
+  const result = reconcileEntity({ entityId: "x", name: "अन्य", district: "Bareilly", entityType: "gram-panchayat" }, [candidate]);
+  assert.equal(result.status, "unresolved");
+});
+
+test("API loader traverses all pages with zeros and no form filter, and surfaces upstream errors", async () => {
+  const { fetchAllPrapatraData } = loadTs("lib/prapatra-client.ts");
+  const originalFetch = globalThis.fetch;
+  const old = { token: process.env.SFC_API_TOKEN, ttl: process.env.SFC_API_CACHE_TTL_SECONDS };
+  process.env.SFC_API_TOKEN = "test-only";
+  process.env.SFC_API_CACHE_TTL_SECONDS = "0";
+  const requests = [];
+  globalThis.fetch = async (url) => {
+    requests.push(new URL(url));
+    const result = structuredClone(response);
+    result.data[0].entity.entityId = `id-${requests.length}`;
+    result.page.nextCursor = requests.length === 1 ? "next" : null;
+    return new Response(JSON.stringify(result), { status: 200 });
+  };
+  try {
+    const result = await fetchAllPrapatraData("gram-panchayat", { district: "Bareilly", includeZero: true });
+    assert.equal(result.data.length, 2);
+    assert.equal(requests[1].searchParams.get("cursor"), "next");
+    assert.equal(requests[0].searchParams.get("includeZero"), "true");
+    assert.equal(requests[0].searchParams.has("forms"), false);
+    globalThis.fetch = async () => new Response("", { status: 500 });
+    await assert.rejects(() => fetchAllPrapatraData("gram-panchayat"), /request failed/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of [["SFC_API_TOKEN", old.token], ["SFC_API_CACHE_TTL_SECONDS", old.ttl]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });

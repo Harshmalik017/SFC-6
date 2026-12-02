@@ -94,7 +94,11 @@ export function headerColumns(form: PrapatraForm, language: PrapatraLanguage) {
     grouped: Boolean(column.group),
   }));
   const keys = new Set(declared.map((column) => column.key));
-  const undeclared = form.items.flatMap((item) => Object.keys(item.values ?? {}))
+  const undeclared = [
+    ...form.items.flatMap((item) => Object.keys(item.values ?? {})),
+    ...Object.keys(form.total?.values ?? {}),
+    ...Object.values(form.check ?? {}).flatMap((check) => Object.keys(check.values)),
+  ]
     .filter((key) => {
       if (keys.has(key)) return false;
       keys.add(key);

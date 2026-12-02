@@ -14,7 +14,15 @@ export function FactsheetPdfButton(props: FactsheetPdfOptions) {
     setError("");
     try {
       const { createFactsheetPdf } = await import("@/lib/factsheet-pdf");
-      const doc = createFactsheetPdf(props);
+      const fontData = await Promise.all(["Regular", "Bold"].map(async (weight) => {
+        const response = await fetch(`/fonts/NotoSansDevanagari-${weight}.ttf`);
+        if (!response.ok) throw new Error("Unable to load the bilingual PDF font. Please retry.");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        let binary = "";
+        for (let index = 0; index < bytes.length; index += 8192) binary += String.fromCharCode(...bytes.subarray(index, index + 8192));
+        return btoa(binary);
+      }));
+      const doc = createFactsheetPdf({ ...props, fonts: { regular: fontData[0], bold: fontData[1] } });
       const url = URL.createObjectURL(doc.output("blob"));
       const anchor = document.createElement("a");
       anchor.href = url;

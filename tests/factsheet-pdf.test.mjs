@@ -19,7 +19,7 @@ function loadTs(relativePath) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
   new Function("require", "module", "exports", output)(
-    (specifier) => specifier.startsWith(".")
+    (specifier) => specifier.endsWith(".json") ? require(path.resolve(path.dirname(filename), specifier)) : specifier.startsWith(".")
       ? loadTs(path.relative(root, path.resolve(path.dirname(filename), `${specifier}.ts`)))
       : require(specifier),
     module, module.exports,
@@ -29,6 +29,7 @@ function loadTs(relativePath) {
 
 const { createFactsheetPdf } = loadTs("lib/factsheet-pdf.ts");
 const { getLevel, resolve } = loadTs("lib/factsheet.ts");
+const { bodyTables } = loadTs("lib/prapatra-factsheet.ts");
 
 function capturePdf(options) {
   const drawn = [];
@@ -44,8 +45,11 @@ function capturePdf(options) {
 }
 
 test("full factsheet PDF retains values, calculations and portrait pagination without UI controls", () => {
-  const level = getLevel("district");
-  const tables = resolve(level, "rural").tables;
+  const level = getLevel("state");
+  const tables = [...resolve(level, "rural").tables, {
+    id: "profile", title: "Profile", cat: "Demography & Profile", src: "", unit: "Number", cols: ["2024-25"],
+    rows: ["Total population (persons)", ["Female share (%)", "%", "Female population", "Total population"]],
+  }];
   const { doc, drawn } = capturePdf({
     title: "Lucknow", levelLabel: level.label, levelSlug: level.slug, view: "rural", tables,
     counts: { "Total population (persons)": "0", "__data-status": "Data loaded", "__data-note": "private screen note" },
@@ -84,6 +88,7 @@ test("long multi-page tables repeat titles and keep urban labels and content ins
       rows: Array.from({ length: 75 }, (_, index) => `Ward ${index + 1} - a long indicator that wraps across multiple lines in the exported factsheet`),
     }],
   });
+
   const pages = doc.getNumberOfPages();
   assert.ok(pages > 2);
   for (let page = 1; page <= pages; page++) {
@@ -93,4 +98,36 @@ test("long multi-page tables repeat titles and keep urban labels and content ins
     assert.ok(items.every((item) => item.y >= 10 && item.y <= 288.1), `Text outside page ${page}`);
   }
   assert.ok(drawn.some((item) => item.text.includes("Ward 75")));
+});
+
+test("all 49 API forms export with bilingual context, all wide columns and visible calculation cards", () => {
+    const catalog = JSON.parse(fs.readFileSync(path.join(root, "data/prapatra-catalog.json"), "utf8"));
+    const fonts = {
+      regular: fs.readFileSync(path.join(root, "public/fonts/NotoSansDevanagari-Regular.ttf")).toString("base64"),
+      bold: fs.readFileSync(path.join(root, "public/fonts/NotoSansDevanagari-Bold.ttf")).toString("base64"),
+    };
+    for (const category of catalog) {
+      const tables = bodyTables({
+        entity: { entityId: category.id, entityType: category.id, name: "Test", district: "Test" }, forms: category.forms,
+      });
+      const { doc, drawn } = capturePdf({ title: "Test", levelLabel: category.label, levelSlug: category.id, tables, counts: {}, fonts });
+      const strings = drawn.map((item) => item.text).join("\n");
+      const compact = (value) => value.replace(/\s/g, "").replace(/[–—−]/g, "-");
+      for (const table of tables) {
+        assert.ok(compact(strings).includes(compact(table.title)), `${category.id}: ${table.title}`);
+        for (const column of table.cols) assert.ok(compact(strings).includes(compact(column)), `${category.id}: column ${column}`);
+      }
+      assert.ok(strings.includes(category.forms[0].items[0].head), "Bilingual source context must be retained");
+      assert.ok(drawn.every((item) => item.y >= 10 && item.y <= 288.1), `${category.id}: text outside A4 bounds`);
+      assert.match(doc.output(), /\/FontFile2/);
+    }
+});
+
+test("unavailable-data format export contains forms but never the website API error or retry banner", () => {
+    const level = getLevel("nagar-nikay");
+    const { drawn } = capturePdf({ title: "Example", levelLabel: level.label, levelSlug: level.slug, tables: level.tables, counts: {} });
+    const strings = drawn.map((item) => item.text).join("\n");
+    assert.match(strings, /Form 19/);
+    assert.match(strings, /Not loaded/);
+    assert.doesNotMatch(strings, /API token|No demo data|Retry department API|Format only|Awaiting/);
 });

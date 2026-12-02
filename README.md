@@ -11,6 +11,9 @@ SFC Dashboard is an interactive explorer for the Sixth State Finance Commission 
 - Browse factsheet formats to compare indicators, reporting periods, and data-quality checks.
 - Open source reports, filter their pages, switch between Hindi and English, and export report tables as CSV or Excel.
 - Load department Prapatra data from the authenticated server-side API and browse complete 6/12/19-form responses.
+- Read short factsheets with around 12-20 key indicators, recent reporting periods, source units and calculation details. Full forms remain available in Reports.
+- Use Zila Panchayat forms for Rural Districts, Kshetra Panchayat forms for Blocks, Gram Panchayat forms for villages and Nagar Nikay forms for urban bodies. Rural Districts show ZP accounts, not summed child-body accounts.
+- Export the same selected indicators in themed A4 portrait factsheet PDFs with bilingual source context.
 - Filter by entity type, district, entity ID, Nikay type, form, financial year, language, and zero-value inclusion.
 - Export Prapatra tables as CSV, Excel, or raw JSON while keeping missing, zero, and not-applicable values distinct.
 
@@ -38,7 +41,11 @@ SFC_API_TIMEOUT_MS=15000
 SFC_API_CACHE_TTL_SECONDS=60
 ```
 
-The token is read only by server code. Browser requests use `/api/prapatra/[entityType]`; the bearer token is never returned to or stored by the browser. Without `SFC_API_TOKEN`, the Department Prapatra browser reports a clear `503 API_NOT_CONFIGURED` state.
+The token is read only by server code. Browser requests use `/api/prapatra/[entityType]` or `/api/factsheet`; the bearer token is never returned to or stored by the browser. Without `SFC_API_TOKEN`, the API reports a clear `503 API_NOT_CONFIGURED` state. Location factsheets keep their selected indicators visible with unloaded values and show the error/Retry banner above them. The banner is excluded from PDF output; no catalogue demo values are used as department submissions.
+
+Body matching uses the verified location crosswalk, never an assumed equality between location codes and API IDs. Ambiguous names require a verified entry in `data/entity-crosswalk-overrides.json`. The API contract does not identify approved/latest revisions; duplicate records are rejected instead of guessed.
+
+Urban District summaries are gross reported totals by Nagar Nikay type, not consolidated accounts. They normalize comparable monetary fields to INR lakh and recompute supported financial ratios from paired component totals; missing fields, incompatible schemas and reporting coverage remain explicit. Rural District factsheets use the matched Zila Panchayat's own forms only. Neither view infers internal transfers, opening balances, certified audit eligibility or unavailable denominators. State finance aggregation remains outside this integration.
 
 ## Validate
 
@@ -51,8 +58,9 @@ npm run build
 
 - `/` — dashboard overview and location explorer.
 - `/district/...`, `/block/...`, `/gp/...`, `/nagar-nikay/...` — location factsheets and drill-down navigation. Legacy `/urban/...` links permanently redirect.
+- `/jila-panchayat/[d]` — direct Zila Panchayat factsheet; the Rural District view uses the same body and indicators.
 - `/formats` — factsheet indicator and format catalog.
-- `/reports` — source report browser, Department Prapatra API browser, filters, grouped tables, quality checks, pagination, and exports.
+- `/reports` — collection catalogue, full forms, all indicators and short Factsheet previews.
 
 ## Repository layout
 
