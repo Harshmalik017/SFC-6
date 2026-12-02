@@ -195,21 +195,6 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
         doc.setTextColor(...palette.text);
         doc.setFontSize(10);
         doc.text(text(table.title), margin + 12, top + 12);
-        if (calculations.length) {
-          const x = width - margin - 10;
-          doc.setFillColor(224, 242, 254);
-          doc.circle(x + 3, top + 9, 3.5, "F");
-          doc.setFontSize(10);
-          doc.setTextColor(3, 105, 161);
-          doc.text("i", x + 3, top + 10.2, { align: "center" });
-          doc.createAnnotation({
-            type: "text", title: "Calculation details", open: false, name: "Help",
-            bounds: { x, y: top + 6, w: 6, h: 6 },
-            contents: calculations.map((row) =>
-              `${text(row.l)}\nNumerator: ${text(row.n!)}\nDenominator: ${text(row.d!)}`,
-            ).join("\n\n"),
-          });
-        }
       };
       autoTable(doc, {
         startY: cursorY + 20,
@@ -241,7 +226,50 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
           if (data.column.index >= 2) data.cell.styles.halign = "right";
         },
       });
-      cursorY = lastTableY + 8;
+      cursorY = lastTableY + 4;
+      if (calculations.length) {
+        reserve(29);
+        autoTable(doc, {
+          startY: cursorY,
+          margin: { left: margin, right: margin, top: 35, bottom: 19 },
+          head: [[{ content: "Calculation details", colSpan: 3 }]],
+          body: calculations.map((row) => [
+            text(row.l), `Numerator: ${text(row.n!)}`, `Denominator: ${text(row.d!)}`,
+          ]),
+          theme: "plain",
+          styles: {
+            font: "helvetica", fontSize: 7, cellPadding: 3.5,
+            textColor: [12, 74, 110], fillColor: [240, 249, 255],
+            valign: "middle", overflow: "linebreak",
+          },
+          headStyles: {
+            fillColor: [224, 242, 254], textColor: [3, 105, 161],
+            cellPadding: { left: 10, right: 3, top: 3, bottom: 3 },
+          },
+          columnStyles: { 0: { cellWidth: 62, fontStyle: "bold" }, 1: { cellWidth: 60 } },
+          pageBreak: "avoid",
+          rowPageBreak: "avoid",
+          willDrawCell: (data) => {
+            if (data.section === "body" && data.column.index > 0) {
+              doc.setFillColor(224, 242, 254);
+              doc.roundedRect(data.cell.x + 1, data.cell.y + 1, data.cell.width - 2, data.cell.height - 2, 3, 3, "F");
+              data.cell.styles.fillColor = false;
+            }
+          },
+          didDrawCell: (data) => {
+            if (data.section === "head") {
+              doc.setDrawColor(3, 105, 161);
+              doc.setLineWidth(0.3);
+              doc.circle(data.cell.x + 5, data.cell.y + 4, 2, "S");
+              doc.setFontSize(7);
+              doc.text("i", data.cell.x + 5, data.cell.y + 4.8, { align: "center" });
+            }
+          },
+          didDrawPage: trackTableEnd,
+        });
+        cursorY = lastTableY + 4;
+      }
+      cursorY += 4;
     }
   }
 

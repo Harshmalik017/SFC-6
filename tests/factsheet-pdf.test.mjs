@@ -53,10 +53,13 @@ test("full factsheet PDF retains values, calculations and portrait pagination wi
   const output = doc.output();
   assert.ok(output.startsWith("%PDF-"));
   const text = drawn.map((item) => item.text).join("\n");
-  assert.doesNotMatch(text, /Numerator:|Denominator:|Calculation details/);
-  assert.match(output, /\/Subtype \/Text/);
-  assert.match(output, /Numerator: Female population/);
-  assert.match(output, /Denominator: Total population/);
+  assert.match(text, /Calculation details/);
+  assert.match(text, /Numerator: Female population/);
+  assert.match(text, /Denominator: Total population/);
+  assert.doesNotMatch(output, /\/Subtype \/Text/);
+  const calculationCount = tables.flatMap((table) => table.rows).filter((row) => Array.isArray(row) && row[2] && row[3]).length;
+  assert.equal(drawn.filter((item) => item.text.startsWith("Numerator:")).length, calculationCount);
+  assert.equal(drawn.filter((item) => item.text.startsWith("Denominator:")).length, calculationCount);
   assert.doesNotMatch(output, /Analytical demonstration|not an official government document/);
   assert.ok(drawn.some((item) => item.text === "0"));
   for (const table of tables) assert.ok(text.includes(table.title), table.title);
