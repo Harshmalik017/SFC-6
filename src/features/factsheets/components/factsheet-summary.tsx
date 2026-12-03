@@ -149,25 +149,39 @@ function AnswerTableView({ table }: { table: AnswerTable }) {
   </article>;
 }
 
+// District Urban tables are titled "<body type> / <table>"; each body type gets its own run of sections.
+const BODY_TYPES = ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"];
+function byBodyType(tables: Tbl[]): { group?: string; tables: Tbl[] }[] {
+  const prefixes = tables.map((table) => table.title.split(" / ")[0]);
+  if (!tables.length || !prefixes.every((prefix) => BODY_TYPES.includes(prefix))) return [{ tables }];
+  return BODY_TYPES.map((group) => ({
+    group,
+    tables: tables.filter((_, index) => prefixes[index] === group).map((table) => ({ ...table, title: table.title.slice(group.length + 3) })),
+  })).filter((part) => part.tables.length);
+}
+
 export function FactsheetSummary({ tables, counts = {}, theme, category, title = "Factsheet" }: { tables: Tbl[]; counts?: Counts; theme: Theme; category?: string; title?: string }) {
   const colors = theme.colors ?? DEFAULT_COLORS;
-  const all = buildSections(tables, counts);
   const showAll = !category || category === "All";
-  const sections = all.filter((section) => showAll || section.category === category);
+  let position = 0;
   return <div className="min-w-0 space-y-6">
-    {sections.map((section) => {
+    {byBodyType(tables).flatMap(({ group, tables: partTables }) => {
+      const all = buildSections(partTables, counts);
+      return all.filter((section) => showAll || section.category === category).map((section) => {
+      const sectionId = position++;
       const index = all.indexOf(section);
       const Icon = CATEGORY_ICONS[section.category];
       const color = colors[index % colors.length];
-      const sourceTables = tables.filter((table) => section.categories.includes(table.cat));
+      const sourceTables = partTables.filter((table) => section.categories.includes(table.cat));
       const { en, hi } = categoryTitle(section.category);
-      const label = [en, hi].filter(Boolean).join(" / ");
+      const label = [group, en, hi].filter(Boolean).join(" / ");
       const empty = !section.groups.length && !section.answerTables.length && !section.yearTables.length && !section.comparisons.length;
-      return <section key={section.category} aria-labelledby={`sec-${index}`} className="min-w-0 space-y-4">
+      return <section key={`${group}|${section.category}`} aria-labelledby={`sec-${sectionId}`} className="min-w-0 space-y-4">
         <SectionHeading
-          id={`sec-${index}`}
+          id={`sec-${sectionId}`}
           en={en}
           hi={hi}
+          eyebrow={group}
           subsections={categorySubsections(section.category, sourceTables)}
           icon={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><Icon aria-hidden="true" className="h-5 w-5" /></span>}
           actions={<>
@@ -176,11 +190,12 @@ export function FactsheetSummary({ tables, counts = {}, theme, category, title =
           </>}
         />
         {section.comparisons.map((comparison) => <ComparisonCards key={comparison.id} comparison={comparison} heading={theme.heading} color={color} />)}
-        {section.groups.map((group, position) => <CardSet key={group.id} group={group} colors={colors} heading={theme.heading} offset={index + position} />)}
+        {section.groups.map((cardGroup, offset) => <CardSet key={cardGroup.id} group={cardGroup} colors={colors} heading={theme.heading} offset={index + offset} />)}
         {section.yearTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.yearTables.map((table) => table.totalOnly ? <TotalYearCards key={table.id} table={table} heading={theme.heading} color={color} /> : <YearTableView key={table.id} table={table} heading={theme.heading} />)}</div>}
-                {section.answerTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.answerTables.map((table) => <AnswerTableView key={table.id} table={table} />)}</div>}
+        {section.answerTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.answerTables.map((table) => <AnswerTableView key={table.id} table={table} />)}</div>}
         {empty && <p className="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900">No reported values for this section yet. Missing values are not zero.</p>}
       </section>;
+      });
     })}
   </div>;
 }

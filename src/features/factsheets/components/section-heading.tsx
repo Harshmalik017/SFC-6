@@ -1,9 +1,10 @@
 import type { FormHeading } from "../headings";
 
-type Props = { id?: string; en: string; hi?: string; subsections?: FormHeading[]; icon: React.ReactNode; actions?: React.ReactNode };
+type Props = { id?: string; en: string; hi?: string; eyebrow?: string; subsections?: FormHeading[]; icon: React.ReactNode; actions?: React.ReactNode };
 
-export function SectionHeading({ id, en, hi, subsections = [], icon, actions }: Props) {
+export function SectionHeading({ id, en, hi, eyebrow, subsections = [], icon, actions }: Props) {
   return <header className="border-b border-amber-200 pb-3">
+    {eyebrow && <p className="mb-2 w-fit rounded-full border border-amber-300 bg-amber-100/80 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-950">{eyebrow}</p>}
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <h2 id={id} className="flex min-w-0 items-center gap-3">
         {icon}

@@ -55,7 +55,8 @@ export function buildFactsheetData(
       if (!included.length) continue;
       const group = type === "nagar-nikay" ? nikayLabel(bodyType) : ENTITY_DOMAINS[type].label;
       const result = aggregateTables(type, included, included.length, group, scope.forms);
-      tables.push(...compactTables(type, result.tables));
+      // Audit status is only shown for the three named body types.
+      tables.push(...compactTables(type, result.tables).filter((table) => !(group === "Unclassified" && table.id.endsWith("-audit"))));
       warnings.push(...result.warnings);
     }
   }

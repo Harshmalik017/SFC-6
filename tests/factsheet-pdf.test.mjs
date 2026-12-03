@@ -213,7 +213,8 @@ test("six downloadable formats retain live table definitions without sample data
       assert.ok(annual.every((table) => table.cols.some((column) => column.includes("2024-25"))), format.id);
     }
     const urban = (await loadFactsheetFormat(FACTSHEET_FORMATS.find(({ id }) => id === "district-urban"))).tables;
-    for (const group of ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"]) {
+    for (const group of ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat"]) {
       assert.ok(urban.some((table) => table.title.startsWith(`${group} / `)), group);
     }
+    assert.ok(!urban.some((table) => table.title.startsWith("Unclassified")));
 });

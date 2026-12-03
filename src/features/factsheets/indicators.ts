@@ -236,7 +236,7 @@ export function districtTemplates(view: "rural" | "urban", definitions: Prapatra
   const forms = definitions.map((form) => ({
     ...form, items: form.items.map((item) => ({ ...item, values: null })),
   }));
-  return ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Unclassified"].flatMap((group) => {
+  return ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat"].flatMap((group) => {
     const format = aggregateTables(type, [{
       entity: { entityId: "format", entityType: type, name: "Format", district: "" }, forms,
     }], 1, group);
