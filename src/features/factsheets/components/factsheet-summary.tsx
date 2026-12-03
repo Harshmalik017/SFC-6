@@ -231,7 +231,6 @@ function YearTableView({ table, heading }: { table: YearTable; heading: string }
         </tr>)}</tbody></table>
     </div>
     {!table.reported && <p className="mt-3 rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900">{text("No reported numeric values. Missing periods are not zero.")}</p>}
-    {table.source && <p className="mt-2 text-xs leading-relaxed text-amber-900">{text(table.source)}</p>}
   </article>;
 }
 
@@ -261,7 +260,6 @@ function AnswerTableView({ table }: { table: AnswerTable }) {
           {table.years.map((year) => <td key={year} className="whitespace-nowrap p-2 text-right align-top"><AnswerChip cell={row.cells.find((cell) => cell.period === year) ?? { period: year, answer: "missing" }} /></td>)}
         </tr>)}</tbody></table>
     </div>
-    {table.source && <p className="mt-2 text-xs leading-relaxed text-amber-900">{text(table.source)}</p>}
   </article>;
 }
 

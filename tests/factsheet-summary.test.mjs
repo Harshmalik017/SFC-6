@@ -31,6 +31,23 @@ const fonts = {
 };
 const base = { id: "gram-panchayat-form-3", title: "Income", cat: "Revenue & Receipts", src: "Form 3", unit: "₹ lakh", cols: ["2024-25", "2025-26", "2026-27"], columnKeys: ["2024-25", "2025-26", "2026-27"], rows: ["Grand total"], data: [["0", "Not reported", "1,23,456.78 [2/3]"]] };
 
+test("annual and Yes/No tables hide bottom source references without dropping data or provenance", () => {
+  const source = "Kshetra Panchayat (Form 1)";
+  const tables = [
+    { ...base, id: "staff", title: "Staff counts", cat: "Human Resources", src: source, unit: "Number", rows: ["Employees", "Vacancies"], data: [["12", "13", "14"], ["1", "2", "3"]] },
+    { ...base, id: "audit", title: "Audit status", cat: "Audit & Governance", src: source, unit: "Yes / No", rows: [["Audit completed", "Yes / No"]], data: [["Yes", "No", "-"]] },
+  ];
+  const sections = buildSections(tables);
+  assert.equal(sections.find((section) => section.category === "Human Resources").yearTables[0].source, source);
+  assert.equal(sections.find((section) => section.category === "Audit & Governance").answerTables[0].source, source);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables, theme: { heading: "" } }));
+  assert.doesNotMatch(html, /Kshetra Panchayat \(Form 1\)/);
+  for (const label of ["Staff counts", "Employees", "Vacancies", "Audit status", "Audit completed", "2024-25", "Yes", "No"]) {
+    assert.ok(html.includes(label), label);
+  }
+  assert.match(html, />14</);
+});
+
 test("grants and government schemes retain every source row and its values across entity types", () => {
   for (const { id: type, forms } of schemas) {
     for (const form of forms) {

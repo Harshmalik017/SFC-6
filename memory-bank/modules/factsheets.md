@@ -1,6 +1,8 @@
 # Factsheets
 Owner: `src/features/factsheets`.
 
+Factsheet section cards and annual/Yes-No tables omit bottom source-reference text (for example "Kshetra Panchayat (Form 1)"). Section headings, data, units, missing-value notices, complete source forms and export provenance are unchanged.
+
 Canonical route `/factsheet/[entityType]/[entityId]`; district and legacy hierarchy routes remain entry points.
 
 The server loads exact-ID data or a selected district/type. Curated form requirements include calculation dependencies; no unrelated statewide directory is fetched.
