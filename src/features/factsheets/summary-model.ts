@@ -1,6 +1,7 @@
-import { buildPresentation, type Metric } from "./presentation";
+import { buildPresentation, observation, sumMetrics, type Metric } from "./presentation";
 import { CATS, type Cat, type Tbl } from "./model";
 import type { Counts } from "@/lib/domain/numbers";
+import { MONEY_SCALE } from "@/lib/domain/currency";
 
 // Every indicator is shown in exactly one way, chosen by its kind:
 //  - Yes / No answers  -> small answer table, one column per year
@@ -14,11 +15,14 @@ export type CardGroup = { id: string; title: string; cards: CardModel[] };
 export type Change = { up: boolean; text?: string };
 export type YearCell = { period: string; display: string; change?: Change };
 export type YearRow = { id: string; label: string; context?: string; total: boolean; cells: YearCell[] };
-export type YearTable = { id: string; title: string; unit: string; source: string; years: string[]; rows: YearRow[]; reported: boolean; totalOnly?: boolean; includes?: string[] };
+export type YearTable = { id: string; title: string; unit: string; source: string; years: string[]; rows: YearRow[]; reported: boolean; totalOnly?: boolean; includes?: string[]; financeKey?: string; financeTitle?: string };
+export type FinanceCard = { period: string; income?: YearCell; spending?: YearCell; percentage?: number; unavailableReason?: string };
+export type FinanceComparison = { id: string; title: string; kind?: "grants" | "schemes"; income?: YearTable; spending?: YearTable; cards: FinanceCard[] };
+export type SectionCategory = Cat | "Income & Spending";
 export type Answer = { period: string; answer: "yes" | "no" | "missing"; yes?: number; total?: number };
 export type AnswerTable = { id: string; title: string; source: string; years: string[]; rows: { id: string; label: string; cells: Answer[] }[] };
 export type CategorySection = {
-  category: Cat; groups: CardGroup[]; yearTables: YearTable[]; answerTables: AnswerTable[]; indicators: number; reported: number;
+  category: SectionCategory; categories: Cat[]; groups: CardGroup[]; yearTables: YearTable[]; answerTables: AnswerTable[]; comparisons: FinanceComparison[]; indicators: number; reported: number;
 };
 
 const TOTAL_LABEL = /(?:^|[\s–—-])(?:grand total|total)(?:\s*\(.*\))?$/i;
@@ -31,6 +35,120 @@ function overallTotal(group: Metric[]) {
   return totals.find((metric) => /^grand total/i.test(metric.label.trim())) ?? totals.find((metric) => /^total$/i.test(metric.label.trim())) ?? totals.at(-1);
 }
 const tableOf = (metric: Metric) => metric.indicatorId.slice(0, metric.indicatorId.lastIndexOf(":"));
+
+function spendingShare(income: YearCell | undefined, spending: YearCell | undefined, incomeUnit?: string, spendingUnit?: string, grants = false): Pick<FinanceCard, "percentage" | "unavailableReason"> {
+  const received = income && observation(income.display, income.period);
+  const spent = spending && observation(spending.display, spending.period);
+  if (received?.value === undefined || spent?.value === undefined) return { unavailableReason: grants ? "Both received and used amounts must be reported for this year." : "Both income and spending must be reported for this year." };
+  if (received.value <= 0) return { unavailableReason: `A positive ${grants ? "received amount" : "income"} is required to calculate this percentage.` };
+  const incomeScale = MONEY_SCALE[incomeUnit ?? ""], spendingScale = MONEY_SCALE[spendingUnit ?? ""];
+  if (!incomeScale || !spendingScale) return { unavailableReason: `${grants ? "Received and used amounts" : "Income and spending"} need compatible monetary units.` };
+  // Equal partial counts do not prove that the same bodies reported both amounts.
+  if ((received.coverage || spent.coverage) && (received.coverage !== spent.coverage || !/^(\d+)\/\1$/.test(received.coverage ?? ""))) {
+    return { unavailableReason: "Reporting coverage must be complete and match for both amounts." };
+  }
+  const percentage = spent.value * spendingScale / (received.value * incomeScale) * 100;
+  return Number.isFinite(percentage) ? { percentage } : { unavailableReason: "The reported amounts exceed the supported calculation range." };
+}
+
+function comparisonCards(group: FinanceComparison): FinanceComparison {
+  return {
+    ...group,
+    cards: [...new Set([...(group.income?.years ?? []), ...(group.spending?.years ?? [])])].sort().map((period): FinanceCard => {
+      const income = group.income?.rows[0]?.cells.find((cell) => cell.period === period);
+      const spending = group.spending?.rows[0]?.cells.find((cell) => cell.period === period);
+      return { period, income, spending, ...spendingShare(income, spending, group.income?.unit, group.spending?.unit, !!group.kind) };
+    }),
+  };
+}
+
+function comparisonSeries(metric: Metric | undefined, reference: Metric, years: string[], label: string): YearTable {
+  const id = `${reference.indicatorId}:${label}`;
+  return {
+    id, title: label, unit: metric?.unit ?? reference.unit, source: metric?.source ?? reference.source, years,
+    reported: !!metric?.observations.some((item) => item.value !== undefined),
+    rows: [{ id, label, total: isTotalLabel(metric?.label ?? label), cells: years.map((period) => ({ period, display: metric?.observations.find((item) => item.period === period)?.display ?? "-", change: metric && yearChange(metric, period) })) }],
+  };
+}
+
+function schemeComparisons(metrics: Metric[], tables: Map<string, Tbl>): FinanceComparison[] {
+  const groups = new Map<string, Metric[]>();
+  for (const metric of metrics.filter((metric) => metric.annual)) {
+    groups.set(metric.indicatorId, [...(groups.get(metric.indicatorId) ?? []), metric]);
+  }
+  return [...groups].map(([id, group]) => {
+    const reference = group[0], table = tables.get(tableOf(reference))!;
+    const received = group.find((metric) => metric.dimension === "received")
+      ?? (/nagar-nikay-form-6$/.test(table.id) ? group.find((metric) => !metric.dimension) : undefined);
+    const used = group.find((metric) => metric.dimension === "used");
+    const years = [...new Set(group.flatMap((metric) => metric.observations.map((item) => item.period)))].sort();
+    return comparisonCards({
+      id, title: `${table.title.includes(" / ") ? `${table.title.split(" / ")[0]} / ` : ""}${reference.label}`,
+      kind: "schemes", income: comparisonSeries(received, reference, years, "Received"), spending: comparisonSeries(used, reference, years, "Used"), cards: [],
+    });
+  });
+}
+
+function grantComparisons(metrics: Metric[], tables: Map<string, Tbl>, displayMetrics: Metric[]): FinanceComparison[] {
+  const groups = new Map<string, Metric[]>();
+  for (const metric of metrics.filter((metric) => metric.annual && MONEY_SCALE[metric.unit])) {
+    const id = tableOf(metric);
+    groups.set(id, [...(groups.get(id) ?? []), metric]);
+  }
+  return [...groups].flatMap(([id, group]) => {
+    const table = tables.get(id)!;
+    const state = /^(?:r|u)-gr$/.test(id);
+    return (state ? ["SFC", "CFC"] : [""]).map((commission): FinanceComparison => {
+      const scope = commission ? group.filter((metric) => metric.label.startsWith(`${commission} `)) : group;
+      const received = scope.some((metric) => metric.dimension === "received")
+        ? overallTotal(scope.filter((metric) => metric.dimension === "received"))
+        : scope.find((metric) => /^(?:Amount received|(?:SFC|CFC) received\b)/i.test(metric.label));
+      let used = scope.some((metric) => metric.dimension === "used")
+        ? overallTotal(scope.filter((metric) => metric.dimension === "used"))
+        : scope.find((metric) => /^Total expenditure\b|^(?:SFC|CFC) (?:used|expenditure)\b/i.test(metric.label) || metric.context === "API check: totalExpenditure");
+      if (!used && !scope.some((metric) => metric.dimension)) {
+        const leaves = scope.filter((metric) => /^व्यय(?:\s*\/|$)/.test(metric.context ?? "") && !/\b(?:sub-?total|total)\b|योग|कुल/i.test(metric.label));
+        if (leaves.length) used = sumMetrics(leaves, "Used");
+      }
+      const years = [...new Set(scope.flatMap((metric) => metric.observations.map((item) => item.period)))].sort();
+      const reference = scope[0] ?? group[0];
+      const heads = displayMetrics.filter((metric) => tableOf(metric) === id && MONEY_SCALE[metric.unit] && (!commission || metric.label.startsWith(`${commission} `)));
+      const receivedHeads = heads.filter((metric) => metric.dimension === "received" && (metric.label === "Others total" || !isTotalLabel(metric.label)));
+      const usedHeads = heads.filter((metric) => (metric.dimension === "used" || !metric.dimension && /^व्यय(?:\s*\/|$)/.test(metric.context ?? "")) && (metric.label === "Others total" || !/\b(?:sub-?total|total)\b|योग|कुल/i.test(metric.label)));
+      return comparisonCards({
+        id: `${id}:${commission}`, title: commission ? `${commission === "SFC" ? "State" : "Central"} Finance Commission grants` : table.title,
+        kind: "grants",
+        income: { ...comparisonSeries(received, reference, years, "Received"), includes: receivedHeads.length ? receivedHeads.map((metric) => metric.label) : received ? [received.label] : [] },
+        spending: { ...comparisonSeries(used, reference, years, "Used"), includes: usedHeads.length ? usedHeads.map((metric) => metric.label) : used ? [used.label] : [] },
+        cards: [],
+      });
+    });
+  });
+}
+
+function mergeFinance(sections: CategorySection[]): CategorySection[] {
+  const income = sections.find((section) => section.category === "Revenue & Receipts");
+  const spending = sections.find((section) => section.category === "Expenditure & Utilisation");
+  if (!income || !spending) return sections;
+  const groups = new Map<string, FinanceComparison>();
+  for (const [kind, section] of [["income", income], ["spending", spending]] as const) {
+    for (const table of section.yearTables) {
+      const id = table.financeKey ?? table.id;
+      const group = groups.get(id) ?? { id, title: table.financeTitle ?? "Yearly income and spending", cards: [] };
+      if (group[kind]) throw new Error(`Multiple ${kind} totals were returned for ${group.title}.`);
+      group[kind] = table;
+      groups.set(id, group);
+    }
+  }
+  const comparisons = [...groups.values()].map(comparisonCards);
+  const combined: CategorySection = {
+    category: "Income & Spending", categories: TOTAL_ONLY, comparisons,
+    groups: [...income.groups, ...spending.groups], yearTables: [],
+    answerTables: [...income.answerTables, ...spending.answerTables],
+    indicators: income.indicators + spending.indicators, reported: income.reported + spending.reported,
+  };
+  return sections.flatMap((section) => section === income ? [combined] : section === spending ? [] : [section]);
+}
 
 // "Yes", "No" or a district tally such as "Yes 3/5 reported [5/10]".
 export function parseAnswer(display: string): Pick<Answer, "answer" | "yes" | "total"> | undefined {
@@ -93,12 +211,14 @@ function cardsFor(group: Metric[]): CardModel[] {
 
 export function buildSections(tables: Tbl[], counts: Counts = {}): CategorySection[] {
   const byId = new Map(tables.map((table) => [table.id, table]));
-  const { metrics } = buildPresentation(tables, counts);
-  return CATS.flatMap((category) => {
+  const { metrics, sourceMetrics } = buildPresentation(tables, counts);
+  const sections = CATS.flatMap((category): CategorySection[] => {
     const inCategory = metrics.filter((metric) => metric.category === category);
     if (!inCategory.length) return [];
     const answers = inCategory.filter(isAnswerMetric);
-    const rest = inCategory.filter((metric) => !isAnswerMetric(metric));
+    const grants = category === "Grants (SFC / CFC)";
+    const schemes = category === "Government Schemes";
+    const rest = grants || schemes ? [] : inCategory.filter((metric) => !isAnswerMetric(metric));
 
     const answerGroups = new Map<string, Metric[]>();
     for (const metric of answers) answerGroups.set(tableOf(metric), [...(answerGroups.get(tableOf(metric)) ?? []), metric]);
@@ -124,6 +244,8 @@ export function buildSections(tables: Tbl[], counts: Counts = {}): CategorySecti
       const years = [...new Set(group.flatMap((metric) => metric.observations.map((item) => item.period)))].sort();
       return [{
         id, title: `${table?.title ?? ""}${group[0].dimension ? ` · ${group[0].dimension}` : ""}`, unit: group[0].unit, source: group[0].source, years, totalOnly, includes: total ? allMetrics.filter((metric) => metric !== total).map((metric) => metric.label) : undefined,
+        financeKey: totalOnly && table ? `${table.id.replace(/-form-\d+$/, "").replace(/-(?:rec|exp)$/, "")}|${group[0].dimension}` : undefined,
+        financeTitle: table?.title.includes(" / ") ? table.title.split(" / ")[0] : undefined,
         reported: group.some((metric) => numeric(metric).length > 0),
         rows: group.map((metric) => ({
           id: metric.id, label: metric.label, context: metric.context, total: isTotalLabel(metric.label),
@@ -137,6 +259,7 @@ export function buildSections(tables: Tbl[], counts: Counts = {}): CategorySecti
 
     const indicators = new Set(inCategory.map((metric) => metric.indicatorId));
     const reported = new Set(inCategory.filter((metric) => metric.observations.some((item) => item.state === "value")).map((metric) => metric.indicatorId));
-    return [{ category, groups, yearTables, answerTables, indicators: indicators.size, reported: reported.size }];
+    return [{ category, categories: [category], groups, yearTables, answerTables, comparisons: grants ? grantComparisons(sourceMetrics.filter((metric) => metric.category === category), byId, inCategory) : schemes ? schemeComparisons(inCategory, byId) : [], indicators: indicators.size, reported: reported.size }];
   });
+  return mergeFinance(sections);
 }

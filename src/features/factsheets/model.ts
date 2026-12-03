@@ -1,4 +1,5 @@
 import { numericValue } from "@/lib/domain/numbers";
+import { formatAmount } from "@/lib/domain/currency";
 import { FACTSHEET_YEARS } from "@/lib/domain/years";
 import { canonicalEntityId } from "../../lib/domain/entity-domain";
 export { FACTSHEET_YEARS };
@@ -7,13 +8,13 @@ export type Cat = "Demography & Profile" | "Revenue & Receipts" | "Expenditure &
 export const CATS: Cat[] = ["Demography & Profile", "Revenue & Receipts", "Expenditure & Utilisation", "Key Percentages", "Grants (SFC / CFC)", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities & Assets", "Liabilities", "Assets", "Dues", "Audit & Governance"];
 export type Row = string | [string, string, string?, string?];
 export const nr = (r: Row) => (typeof r === "string" ? { l: r, u: undefined, n: undefined, d: undefined } : { l: r[0], u: r[1], n: r[2], d: r[3] });
-export function formatFactValue(value: string, unit: string) {
+export function formatFactValue(value: string, unit: string, category?: string) {
   if (!value || value === "Not loaded" || value === "—") return "-";
-  if (unit !== "%") return value;
+  if (unit !== "%") return formatAmount(value, unit, category);
   const parts = /^(.+?)(\s+\[\d+\/\d+\])?$/.exec(value);
   return parts && numericValue(parts[1]) !== undefined ? `${parts[1]}%${parts[2] ?? ""}` : value;
 }
-export type Tbl = { id: string; title: string; cat: Cat; src: string; sourceLabel?: string; showDataStatus?: boolean; unit: string; cols: string[]; columnKeys?: string[]; rows: Row[]; data?: string[][]; contexts?: string[]; note?: string };
+export type Tbl = { id: string; title: string; formHeading?: { en?: string; hi?: string }; cat: Cat; src: string; sourceLabel?: string; showDataStatus?: boolean; unit: string; cols: string[]; columnKeys?: string[]; rows: Row[]; data?: string[][]; contexts?: string[]; note?: string };
 export type View = "rural" | "urban";
 export type Theme = { hero: string; pill: string; accent: string; heading: string; card: string; glow: string; colors?: string[] };
 const STATE_THEME: Theme = { hero: "from-orange-600 via-orange-500 to-amber-400", pill: "bg-orange-100 text-orange-950 ring-orange-200", accent: "text-yellow-200", heading: "text-orange-800", card: "from-amber-300/25 via-orange-100/55 to-[#fffaf0]", glow: "shadow-orange-500/15", colors: ["#c2410c", "#d97706", "#0f766e", "#7c3aed", "#be123c", "#0369a1"] };
@@ -34,13 +35,13 @@ const roll = (id: string, title: string, cat: Cat, u: string, rows: Row[]): Tbl 
 const RR: Tbl[] = [
   roll("r-rec", "Rural income by local-body level", "Revenue & Receipts", LK, ["Zila Panchayat", "Kshetra Panchayat", "Gram Panchayat", "Rural total", p("Zila Panchayat share of rural receipts (%)", "Zila Panchayat receipts", "Rural total receipts"), p("Kshetra Panchayat share of rural receipts (%)", "Kshetra Panchayat receipts", "Rural total receipts"), p("Gram Panchayat share of rural receipts (%)", "Gram Panchayat receipts", "Rural total receipts")]),
   roll("r-exp", "Rural spending by local-body level", "Expenditure & Utilisation", LK, ["Zila Panchayat", "Kshetra Panchayat", "Gram Panchayat", "Rural total", p("Spending rate – Zila Panchayat (%)", "Zila Panchayat expenditure", "Zila Panchayat receipts"), p("Spending rate – Kshetra Panchayat (%)", "Kshetra Panchayat expenditure", "Kshetra Panchayat receipts"), p("Spending rate – Gram Panchayat (%)", "Gram Panchayat expenditure", "Gram Panchayat receipts"), p("Spending rate – rural (%)", "Rural expenditure", "Rural receipts")]),
-  roll("r-gr", "Finance Commission grants for rural areas", "Grants (SFC / CFC)", LK, ["SFC received – rural", "CFC received – rural", p("SFC utilisation – rural (%)", "SFC expenditure", "SFC received"), p("CFC utilisation – rural (%)", "CFC expenditure", "CFC received")]),
+  roll("r-gr", "Finance Commission grants for rural areas", "Grants (SFC / CFC)", LK, ["SFC received – rural", "SFC used – rural", "CFC received – rural", "CFC used – rural"]),
   roll("r-aud", "Audit completion by local-body level", "Audit & Governance", "%", [p("Zila Panchayats audited (%)", "Zila Panchayats audited", "Zila Panchayats due"), p("Kshetra Panchayats audited (%)", "Kshetra Panchayats audited", "Kshetra Panchayats due"), p("Gram Panchayats audited (%)", "Gram Panchayats audited", "Gram Panchayats due")]),
 ];
 const UR: Tbl[] = [
   roll("u-rec", "Urban income by local-body type", "Revenue & Receipts", LK, ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Nagar Nikay total", p("Nagar Nigam share of urban receipts (%)", "Nagar Nigam receipts", "Nagar Nikay total receipts"), p("Nagar Palika Parishad share of urban receipts (%)", "Nagar Palika Parishad receipts", "Nagar Nikay total receipts"), p("Nagar Panchayat share of urban receipts (%)", "Nagar Panchayat receipts", "Nagar Nikay total receipts"), p("Own-source share of Nagar Nikay receipts (%)", "Own-source revenue", "Nagar Nikay total receipts")]),
   roll("u-exp", "Urban spending by local-body type", "Expenditure & Utilisation", LK, ["Nagar Nigam", "Nagar Palika Parishad", "Nagar Panchayat", "Nagar Nikay total", p("Spending rate – Nagar Nigam (%)", "Nagar Nigam expenditure", "Nagar Nigam receipts"), p("Spending rate – Nagar Palika Parishad (%)", "Nagar Palika Parishad expenditure", "Nagar Palika Parishad receipts"), p("Spending rate – Nagar Panchayat (%)", "Nagar Panchayat expenditure", "Nagar Panchayat receipts"), p("Spending rate – urban (%)", "Nagar Nikay expenditure", "Nagar Nikay receipts")]),
-  roll("u-gr", "Finance Commission grants for urban areas", "Grants (SFC / CFC)", LK, ["SFC received – urban", "CFC received – urban", p("SFC utilisation – urban (%)", "SFC expenditure", "SFC received"), p("CFC utilisation – urban (%)", "CFC expenditure", "CFC received")]),
+  roll("u-gr", "Finance Commission grants for urban areas", "Grants (SFC / CFC)", LK, ["SFC received – urban", "SFC used – urban", "CFC received – urban", "CFC used – urban"]),
   roll("u-aud", "Audit completion by urban local-body type", "Audit & Governance", "%", [p("Nagar Nigams audited (%)", "Nagar Nigams audited", "Nagar Nigams due"), p("Palika Parishads audited (%)", "Palika Parishads audited", "Palika Parishads due"), p("Nagar Panchayats audited (%)", "Nagar Panchayats audited", "Nagar Panchayats due")]),
 ];
 const cnt = (id: string, rows: string[]): Tbl => ({

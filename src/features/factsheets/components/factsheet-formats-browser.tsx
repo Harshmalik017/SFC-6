@@ -14,10 +14,9 @@ import { CATEGORY_LABELS } from "./category-meta";
 
 const coverageTypes: EntityId[] = ["gram-panchayat", "kshetra-panchayat", "jila-panchayat", "nagar-nikay"];
 const shownForms = coverageTypes.map((type) => new Set(factsheetForms(type)));
-const HIDDEN: Cat[] = ["Liabilities & Assets", "Liabilities", "Assets", "Dues"];
-// Percentages and audit status are calculated from forms that already belong to other categories.
+const HIDDEN: Cat[] = ["Key Percentages", "Liabilities & Assets", "Liabilities", "Assets", "Dues"];
+// Audit status is taken from a form that already belongs to another category.
 const derivedForms: Partial<Record<Cat, number[][]>> = {
-  "Key Percentages": [[3, 4], [2, 3], [3, 4], [5]],
   "Audit & Governance": [[1], [1], [1], [1]],
 };
 const coverageAreas = CATS.filter((category) => !HIDDEN.includes(category)).map((category) => ({
@@ -34,7 +33,7 @@ function CoverageCell({ forms, shown }: { forms: number[]; shown: Set<number> })
 const categoryFormat: Record<EntityId, string> = { "gram-panchayat": "gram-panchayat-rural", "kshetra-panchayat": "block-rural", "jila-panchayat": "district-rural", "nagar-nikay": "nagar-nikay-urban" };
 
 
-export function FactsheetFormatsBrowser() {
+export function FactsheetFormatsBrowser({ headings = CATEGORY_LABELS }: { headings?: Record<string, string> }) {
   const [formatId, setFormatId] = useState<string>();
   const selectedFormat = FACTSHEET_FORMATS.find(({ id }) => id === formatId);
   const rows: { title: string; type?: EntityId; formats: string[] }[] = [
@@ -55,7 +54,7 @@ export function FactsheetFormatsBrowser() {
       })}</ul>
     </CardContent></Card>
     <section aria-labelledby="forms-cover-title"><h2 id="forms-cover-title" className="mb-4 flex items-center gap-2 text-xl font-bold"><Table2 className="h-5 w-5" aria-hidden="true" />What the forms cover</h2>
-      <div tabIndex={0} role="region" aria-label="Form coverage, scroll horizontally if needed" className="overflow-x-auto rounded-2xl border border-slate-300 bg-white focus-visible:ring-2 focus-visible:ring-orange-500"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr>{["Categories", "Gram", "Kshetra", "Zila", "Nagar"].map((label, index) => <th scope="col" key={label} className={`px-4 py-3 text-white ${["bg-blue-900", "bg-green-700", "bg-orange-700", "bg-sky-700", "bg-purple-700"][index]}`}>{label}</th>)}</tr></thead><tbody>{coverageAreas.map(({ category, forms }) => <tr key={category} className="border-b border-slate-300"><th scope="row" className="px-4 py-3">{CATEGORY_LABELS[category]}</th>{forms.map((cell, index) => <td key={index} className="px-4 py-3"><CoverageCell forms={cell} shown={shownForms[index]} /></td>)}</tr>)}</tbody></table></div>
+      <div tabIndex={0} role="region" aria-label="Form coverage, scroll horizontally if needed" className="overflow-x-auto rounded-2xl border border-slate-300 bg-white focus-visible:ring-2 focus-visible:ring-orange-500"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr>{["Categories / श्रेणियां", "Gram", "Kshetra", "Zila", "Nagar"].map((label, index) => <th scope="col" key={label} className={`px-4 py-3 text-white ${["bg-blue-900", "bg-green-700", "bg-orange-700", "bg-sky-700", "bg-purple-700"][index]}`}>{label}</th>)}</tr></thead><tbody>{coverageAreas.map(({ category, forms }) => <tr key={category} className="border-b border-slate-300"><th scope="row" className="max-w-md break-words px-4 py-3">{headings[category] ?? CATEGORY_LABELS[category]}</th>{forms.map((cell, index) => <td key={index} className="px-4 py-3"><CoverageCell forms={cell} shown={shownForms[index]} /></td>)}</tr>)}</tbody></table></div>
       <p className="mt-2 text-xs text-slate-600"><span className="font-semibold text-red-600">Red</span> form numbers are not shown as indicators in that factsheet.</p>
     </section>
     {selectedFormat && <FactsheetFormatDialog key={selectedFormat.id} format={selectedFormat} onClose={() => setFormatId(undefined)} />}

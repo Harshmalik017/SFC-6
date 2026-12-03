@@ -1,8 +1,10 @@
 import { jsPDF } from "jspdf";
-import { buildPresentation, chartGeometry, compactNumber, donutSlices, latestObservation, metricCardTitle, SERIES_COLORS, type SummaryPanel } from "../presentation";
+import { buildPresentation, chartGeometry, donutSlices, latestObservation, metricCardTitle, SERIES_COLORS, type SummaryPanel } from "../presentation";
 import { formatFactValue } from "../model";
 import { installIndicText } from "./pdf-indic-text";
 import { drawFactsheetCategoryIcon, drawFactsheetIcon, palettes, type FactsheetPdfOptions } from "./factsheet-pdf";
+import { amountForDisplay, displayUnit, formatAmount } from "@/lib/domain/currency";
+import { categoryHeading } from "../headings";
 
 const text = (value: string) => value.replace(/₹/g, "INR ").replace(/[–—−]/g, "-");
 
@@ -22,11 +24,16 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
   const margin = 12;
   const contentWidth = width - margin * 2;
   doc.setProperties({ title: `${options.title} - ${options.levelLabel} factsheet`, creator: "SFC Dashboard" });
-  const write = (value: string, x: number, y: number, maxWidth: number, size = 9, maxLines = 2, bold = false) => {
+  const textHeight = (value: string, maxWidth: number, size = 9, bold = false) => {
+    doc.setFont(font, bold ? "bold" : "normal");
+    doc.setFontSize(size);
+    return doc.splitTextToSize(text(value), maxWidth).length * size * 0.353 * 1.15;
+  };
+  const write = (value: string, x: number, y: number, maxWidth: number, size = 9, maxLines = Infinity, bold = false) => {
     doc.setFont(font, bold ? "bold" : "normal");
     doc.setFontSize(size);
     const lines: string[] = doc.splitTextToSize(text(value), maxWidth);
-    if (lines.length > maxLines) throw new Error("This factsheet has labels or values too long for a readable four-page PDF. Review the source labels before exporting.");
+    if (lines.length > maxLines) throw new Error("This factsheet label exceeds its allocated space. No text has been clipped.");
     doc.text(lines, x, y);
     return lines.length * size * 0.353 * 1.15;
   };
@@ -75,7 +82,8 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
       doc.setDrawColor("#d6cbb9"); doc.setLineWidth(0.15);
       doc.line(px(48), ordinate, px(364), ordinate);
       doc.setTextColor(...palette.text); doc.setFont(font, "normal"); doc.setFontSize(8);
-      doc.text(compactNumber(value), px(43), ordinate + 0.8, { align: "right" });
+      const amount = amountForDisplay(value, panel.unit, panel.category);
+      doc.text(amount.toLocaleString("en-IN", { maximumFractionDigits: 2 }), px(43), ordinate + 0.8, { align: "right" });
     }
     if (panel.years.length > 8) throw new Error("This reporting range needs a wider chart to keep every year readable. No years have been removed from the export.");
     panel.years.forEach((year, index) => {
@@ -104,27 +112,34 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
       doc.setLineDashPattern([], 0);
     });
   };
-  const drawPanel = (panel: SummaryPanel, x: number, y: number) => {
-    card(x, y, 92, 82);
+  const panelTitle = (panel: SummaryPanel) => `${panel.title} (${displayUnit(panel.unit, panel.category)})`;
+  const panelSource = (panel: SummaryPanel) => [...new Set(panel.metrics.map((metric) => metric.source).filter(Boolean))].join("; ") || "Source reference periods; missing is not zero";
+  const panelValues = (panel: SummaryPanel) => panel.metrics.map((metric, index) => {
+    const item = latestObservation(metric);
+    const value = item ? `${item.period}: ${formatFactValue(item.display, metric.unit, metric.category)}` : "No reported value";
+    const share = panel.kind === "donut" ? ` (${donutSlices(panel)[index].percentage.toFixed(1)}%)` : "";
+    return `${panel.chart ? `${index + 1}. ` : ""}${metric.label} - ${value}${share}${panel.unit === "Source units" ? ` ${displayUnit(metric.unit, metric.category)}` : ""}`;
+  });
+  const panelHeight = (panel: SummaryPanel) => Math.max(50, 18 + textHeight(panelTitle(panel), 80, 9, true)
+    + (panel.chart ? 28 : 0) + panelValues(panel).reduce((sum, value) => sum + textHeight(value, 86) + 1, 0)
+    + textHeight(panelSource(panel), 86, 7.5));
+  const drawPanel = (panel: SummaryPanel, x: number, y: number, height: number) => {
+    card(x, y, 92, height);
     doc.setTextColor(...palette.primary);
     drawFactsheetCategoryIcon(doc, panel.category, x + 3, y + 4, 4, palette.primary);
-    const headingHeight = write(`${panel.title} (${panel.unit})`, x + 9, y + 7, 80, 9, 3, true);
+    const headingHeight = write(panelTitle(panel), x + 9, y + 7, 80, 9, Infinity, true);
     let cursor = y + 8 + headingHeight;
     if (panel.chart) {
       chart(panel, x + 2, cursor, 88);
       cursor += 28;
     }
-    for (let index = 0; index < panel.metrics.length; index++) {
-      const metric = panel.metrics[index], item = latestObservation(metric);
+    for (const [index, value] of panelValues(panel).entries()) {
       if (panel.chart) doc.setTextColor(SERIES_COLORS[index % 4]); else doc.setTextColor(...palette.text);
-      const value = item ? `${item.period}: ${formatFactValue(item.display, metric.unit)}` : "No reported value";
-      const share = panel.kind === "donut" ? ` (${donutSlices(panel)[index].percentage.toFixed(1)}%)` : "";
-      cursor += write(`${panel.chart ? `${index + 1}. ` : ""}${metric.label} - ${value}${share}${panel.unit === "Source units" ? ` ${metric.unit}` : ""}`, x + 3, cursor, 86, 9, 3);
+      cursor += write(value, x + 3, cursor, 86);
       cursor += 1;
     }
-    if (cursor > y + 75) throw new Error(`The "${panel.title}" panel exceeds the readable PDF layout (${Math.ceil(cursor - y)} mm). No content has been clipped.`);
     doc.setTextColor(110, 100, 91);
-    write([...new Set(panel.metrics.map((metric) => metric.source).filter(Boolean))].join("; ") || "Source reference periods; missing is not zero", x + 3, y + 78, 86, 7.5, 2);
+    write(panelSource(panel), x + 3, y + height - 4 - textHeight(panelSource(panel), 86, 7.5) + 2.65, 86, 7.5);
   };
   const view = options.levelSlug === "nagar-nikay" ? "urban" : options.view;
 
@@ -154,28 +169,50 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
   doc.setTextColor(100, 91, 82);
   doc.text(`Generated ${new Date().toLocaleDateString("en-IN")}`, width - margin - 5, 48, { align: "right" });
 
-  summary.cards.forEach((metric, index) => {
-    const x = margin + index % 3 * 63, y = 58 + Math.floor(index / 3) * 22;
-    card(x, y, 60, 20); doc.setTextColor(...palette.primary);
-    write(metricCardTitle(metric), x + 2, y + 6, 56, 9, 2, true);
+  const cardValue = (metric: typeof summary.cards[number]) => {
     const item = latestObservation(metric);
-    doc.setTextColor(...palette.text);
-    write(`${item?.display ?? "-"} ${metric.unit} | ${item?.period ?? ""}`, x + 2, y + 16, 56, 9, 2);
-  });
+    return `${formatAmount(item?.display ?? "-", metric.unit, metric.category)} ${displayUnit(metric.unit, metric.category)} | ${item?.period ?? ""}`;
+  };
+  let cursorY = 58;
+  for (let index = 0; index < summary.cards.length; index += 3) {
+    const row = summary.cards.slice(index, index + 3);
+    const height = Math.max(...row.map((metric) => 12 + textHeight(metricCardTitle(metric), 56, 9, true) + textHeight(cardValue(metric), 56)));
+    row.forEach((metric, column) => {
+      const x = margin + column * 63;
+      card(x, cursorY, 60, height); doc.setTextColor(...palette.primary);
+      const titleHeight = write(metricCardTitle(metric), x + 2, cursorY + 6, 56, 9, Infinity, true);
+      doc.setTextColor(...palette.text);
+      write(cardValue(metric), x + 2, cursorY + 8 + titleHeight, 56);
+    });
+    cursorY += height + 3;
+  }
   doc.setTextColor(...palette.text);
-  write(`${summary.represented}/${summary.total} indicators fit in this PDF. All indicators are visible on the website. Missing is not zero. [n/N] = reporting coverage.`, margin, 104, contentWidth, 8, 2);
-  let index = 0;
-  for (const panel of summary.panels) {
-    if (index === 4 || (index > 4 && (index - 4) % 6 === 0)) doc.addPage();
-    const local = index < 4 ? index : (index - 4) % 6;
-    const start = index < 4 ? 111 : 24;
-    drawPanel(panel, margin + local % 2 * 94, start + Math.floor(local / 2) * 84);
-    index++;
+  cursorY += write(`${summary.represented}/${summary.total} factsheet indicators included. Missing is not zero. [n/N] = reporting coverage.`, margin, cursorY + 2, contentWidth, 8) + 8;
+  for (const category of [...new Set(summary.panels.map((panel) => panel.category))]) {
+    const panels = summary.panels.filter((panel) => panel.category === category);
+    const heading = categoryHeading(category, options.tables);
+    const headingHeight = textHeight(heading, contentWidth - 10, 10, true) + 7;
+    const drawHeading = () => {
+      doc.setFillColor(...palette.light);
+      doc.roundedRect(margin, cursorY, contentWidth, headingHeight, 2, 2, "F");
+      doc.setTextColor(...palette.primary);
+      write(heading, margin + 4, cursorY + 5, contentWidth - 10, 10, Infinity, true);
+      cursorY += headingHeight + 3;
+    };
+    for (let index = 0; index < panels.length; index += 2) {
+      const row = panels.slice(index, index + 2);
+      const height = Math.max(...row.map(panelHeight));
+      if (height + headingHeight + 3 > 244) throw new Error(`The "${panels[index].title}" panel is too tall for one readable A4 page.`);
+      if (cursorY + height + (index === 0 ? headingHeight + 3 : 0) > 274) {
+        doc.addPage(); cursorY = 30; drawHeading();
+      } else if (index === 0) drawHeading();
+      row.forEach((panel, column) => drawPanel(panel, margin + column * 94, cursorY, height));
+      cursorY += height + 4;
+    }
   }
   // Source keys are shared between the panel footer and the compact source list.
   const sources = [...new Set(summary.panels.flatMap((panel) => panel.metrics.map((metric) => metric.source).filter(Boolean)))];
   const pages = doc.getNumberOfPages();
-  if (pages > 4) throw new Error("The PDF exceeds the four-page factsheet limit.");
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page);
     if (page > 1) {

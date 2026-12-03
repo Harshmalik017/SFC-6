@@ -10,16 +10,11 @@ import type { FormRef } from "../form-refs";
 import { useFormSchema } from "./use-form-schema";
 
 function FormPane({ form: ref }: { form: FormRef }) {
-  const { form, error, bundled, retry } = useFormSchema(ref.type, ref.formNo);
+  const { form, error, retry } = useFormSchema(ref.type, ref.formNo);
   return <>
-    {bundled && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950">The live department API is unavailable, so these field definitions come from the bundled schema snapshot.</p>}
     {error && <RealtimeApiNotice error={error} onRetry={retry} />}
     {!form && !error && <p role="status">Loading selected form…</p>}
-    {ref.indicators.length > 0 && <details className="rounded-xl border border-amber-200 bg-white/60 p-3 text-xs">
-      <summary className="cursor-pointer font-semibold">Factsheet indicators taken from this form ({ref.indicators.length})</summary>
-      <ul className="mt-2 grid gap-1 sm:grid-cols-2">{ref.indicators.map((item) => <li key={item.label} className="rounded-lg bg-amber-50/70 p-2">{item.label}{item.labelHi && <span className="block" lang="hi">{item.labelHi}</span>}</li>)}</ul>
-    </details>}
-    {form && <PrapatraFormTable form={form} language="both" entityId={ref.type} showDownloads={false} mode="schema" />}
+    {form && <PrapatraFormTable form={form} language="both" entityId={ref.type} entityType={ref.type} showDownloads={false} mode="schema" />}
   </>;
 }
 

@@ -6,14 +6,18 @@ import { Downloads } from "@/components/shared/downloads";
 import {
   displayValue,
   displaySummaryValue,
+  formForDownload,
   headerGroups,
+  headerColumns,
   localized,
   tableBlocks,
   UNIT_LABELS,
 } from "@/lib/domain/prapatra-view";
 import type { FormTableBlock } from "@/lib/domain/prapatra-view";
-import type { PrapatraForm, PrapatraLanguage } from "@/lib/api/prapatra-types";
+import type { PrapatraEntityType, PrapatraForm, PrapatraLanguage } from "@/lib/api/prapatra-types";
+import { formCategory } from "@/features/factsheets/indicators";
 import { cn } from "@/lib/utils";
+import { displayUnit, unitForColumn } from "@/lib/domain/currency";
 
 const SHAPE_CAPTIONS = {
   single: ["एकल प्रविष्टियाँ", "Single entries"],
@@ -27,16 +31,23 @@ function BlockTable({
   language,
   showValues,
   caption,
+  category,
 }: {
   block: FormTableBlock;
   form: PrapatraForm;
   language: PrapatraLanguage;
   showValues: boolean;
   caption?: string;
+  category?: string;
 }) {
   const { columns } = block;
   const groups = headerGroups(columns);
   const hasGroupedColumns = columns.some((column) => column.grouped);
+  const keys = headerColumns(form, language).map((column) => column.key);
+  const columnLabel = (column: FormTableBlock["columns"][number]) => {
+    const unit = unitForColumn(UNIT_LABELS[form.unit], column.key, keys);
+    return <>{column.label}{unit !== UNIT_LABELS[form.unit] && <span className="block text-[11px] font-normal">{displayUnit(unit, category)}</span>}</>;
+  };
   return (
     <div className="space-y-2">
       {caption && <h3 className="text-xs font-bold uppercase tracking-wide text-orange-800">{caption}</h3>}
@@ -66,7 +77,7 @@ function BlockTable({
                         rowSpan={2}
                         className="border-b border-r border-white/20 px-2 py-2 text-center text-xs font-semibold"
                       >
-                        {columns.find((column) => column.key === group.key)?.label}
+                        {columnLabel(columns.find((column) => column.key === group.key)!)}
                       </th>
                     ),
                   )}
@@ -90,7 +101,7 @@ function BlockTable({
                       key={column.key}
                       className="border-b border-r border-white/20 px-2 py-2 text-center text-xs font-semibold"
                     >
-                      {column.label}
+                      {columnLabel(column)}
                     </th>
                   ) : null,
                 )}
@@ -130,6 +141,7 @@ function BlockTable({
                   </td>
                   {columns.map((column) => {
                     const value = displayValue(item, column.key);
+                    const display = value.raw === undefined ? value.display : displaySummaryValue(value.raw, unitForColumn(UNIT_LABELS[item.unit ?? form.unit], column.key, keys), category);
                     return (
                       <td
                         key={column.key}
@@ -140,12 +152,12 @@ function BlockTable({
                             : "text-amber-900/45",
                         )}
                       >
-                        {showValues ? value.display : "—"}
+                        {showValues ? display : "—"}
                       </td>
                     );
                   })}
                   <td className="px-2 py-2 text-center text-xs text-amber-900/60">
-                    {UNIT_LABELS[item.unit ?? form.unit]}
+                    {displayUnit(UNIT_LABELS[item.unit ?? form.unit], category)}
                   </td>
                 </tr>
                 );
@@ -161,24 +173,28 @@ export function PrapatraFormTable({
   form,
   language = "both",
   entityId,
+  entityType,
   showDownloads = true,
   mode = "reported",
 }: {
   form: PrapatraForm;
   language?: PrapatraLanguage;
   entityId: string;
+  entityType?: PrapatraEntityType;
   showDownloads?: boolean;
   mode?: "reported" | "schema";
 }) {
   const showValues = mode === "reported";
+  const category = entityType && formCategory(entityType, form.formNo);
   const blocks = tableBlocks(form, language);
+  const keys = headerColumns(form, language).map((column) => column.key);
   return (
     <Card>
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">Form {form.formNo}</Badge>
-            <Badge variant="outline">{UNIT_LABELS[form.unit]}</Badge>
+            <Badge variant="outline">{displayUnit(UNIT_LABELS[form.unit], category)}</Badge>
           </div>
           <CardTitle>{localized(form.titleHi, form.title, language)}</CardTitle>
         </div>
@@ -186,7 +202,7 @@ export function PrapatraFormTable({
           {showDownloads && showValues && (
             <Downloads
               base={`${entityId}-form-${form.formNo}-${language}`}
-              json={{ entityId, form }}
+              json={{ entityId, form: formForDownload(form, category) }}
             />
           )}
         </div>
@@ -199,6 +215,7 @@ export function PrapatraFormTable({
             form={form}
             language={language}
             showValues={showValues}
+            category={category}
             caption={blocks.length > 1 ? localized(SHAPE_CAPTIONS[block.shape][0], SHAPE_CAPTIONS[block.shape][1], language) : undefined}
           />
         ))}
@@ -209,7 +226,7 @@ export function PrapatraFormTable({
               <div className="rounded-xl bg-amber-100/70 px-3 py-2">
                 <p className="text-xs font-semibold text-amber-950">{localized(form.total.labelHi, form.total.label, language)}</p>
                 <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-amber-900/70">
-                  {Object.entries(form.total.values).map(([key, value]) => <div key={key} className="contents"><dt>{key}</dt><dd className="text-right">{showValues ? displaySummaryValue(value) : "—"}</dd></div>)}
+                  {Object.entries(form.total.values).map(([key, value]) => <div key={key} className="contents"><dt>{key}</dt><dd className="text-right">{showValues ? displaySummaryValue(value, unitForColumn(UNIT_LABELS[form.unit], key, keys), category) : "—"}</dd></div>)}
                 </dl>
               </div>
             )}
@@ -217,7 +234,7 @@ export function PrapatraFormTable({
               <div key={key} className="rounded-xl border border-amber-200/80 bg-[#fffaf0] px-3 py-2">
                 <p className="text-xs font-semibold text-amber-950">{localized(summary.labelHi, summary.label, language)}</p>
                 <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-amber-900/70">
-                  {Object.entries(summary.values).map(([valueKey, value]) => <div key={valueKey} className="contents"><dt>{valueKey}</dt><dd className="text-right">{showValues ? displaySummaryValue(value) : "—"}</dd></div>)}
+                  {Object.entries(summary.values).map(([valueKey, value]) => <div key={valueKey} className="contents"><dt>{valueKey}</dt><dd className="text-right">{showValues ? displaySummaryValue(value, unitForColumn(UNIT_LABELS[form.unit], valueKey, keys), category) : "—"}</dd></div>)}
                 </dl>
               </div>
             ))}

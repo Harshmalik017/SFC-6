@@ -8,11 +8,12 @@ import type { Tbl } from "../model";
 import type { Counts } from "@/lib/domain/numbers";
 import { FactsheetSummary } from "./factsheet-summary";
 import { CATEGORY_ICONS, CATEGORY_LABELS } from "./category-meta";
+import { categoryHeading } from "../headings";
 const CI: Record<string, typeof Layers> = CATEGORY_ICONS;
 const categoryLabels: Record<string, string> = CATEGORY_LABELS;
 export function CatFilter({ sections, theme, actions, tables, counts, title }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme; actions?: React.ReactNode; tables?: Tbl[]; counts?: Counts; title?: string }) {
   const [sel, setSel] = useState("All");
-  const options = [{ slug: "All", name: "All sections" }, ...sections.map((section) => ({ slug: section.cat, name: categoryLabels[section.cat] ?? section.cat }))];
+  const options = [{ slug: "All", name: "All sections" }, ...sections.map((section) => ({ slug: section.cat, name: tables ? categoryHeading(section.cat, tables) : categoryLabels[section.cat] ?? section.cat }))];
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

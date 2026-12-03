@@ -3,6 +3,8 @@ import { autoTable, type HookData } from "jspdf-autotable";
 import { CATS, formatFactValue, nr, type Cat, type Tbl, type View } from "../model";
 import type { Counts } from "@/lib/domain/numbers";
 import { installIndicText } from "./pdf-indic-text";
+import { displayUnit, unitForColumn } from "@/lib/domain/currency";
+import { categoryHeading } from "../headings";
 
 export type Color = [number, number, number];
 export type Palette = { primary: Color; light: Color; text: Color };
@@ -208,6 +210,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
       ...table,
       title: `${table.title}${panels > 1 ? ` (${index + 1}/${panels})` : ""}`,
       cols: table.cols.slice(index * panelWidth, (index + 1) * panelWidth),
+      columnKeys: table.columnKeys ?? table.cols,
       data: table.data?.map((row) => row.slice(index * panelWidth, (index + 1) * panelWidth)),
       columnOffset: index * panelWidth,
       calculations: index === panels - 1,
@@ -217,7 +220,7 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
     for (const table of printTables.filter((item) => item.cat === category)) {
       doc.setFont(font, "bold");
       doc.setFontSize(10);
-      const headingLines: string[] = doc.splitTextToSize(text(table.title), contentWidth - 16);
+      const headingLines: string[] = doc.splitTextToSize(text(`${categoryHeading(category, [table])}\n${table.title}`), contentWidth - 16);
       const headingHeight = 14 + headingLines.length * 4.5;
       reserve(headingHeight + 23);
       const rows = table.rows.map(nr);
@@ -239,13 +242,17 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
       autoTable(doc, {
         startY: cursorY + headingHeight,
         margin: { left: margin, right: margin, top: 35 + headingHeight, bottom: 19 },
-        head: [["Indicator", "Unit", ...table.cols.map(text)]],
+        head: [["Indicator", "Unit", ...table.cols.map((column, index) => {
+          const unit = unitForColumn(table.unit, table.columnKeys[table.columnOffset + index], table.columnKeys);
+          return text(unit !== table.unit ? `${column} (${displayUnit(unit, category)})` : column);
+        })]],
         body: rows.map((row, rowIndex) => [
           text([row.l, table.contexts?.[rowIndex]].filter(Boolean).join("\n")),
-          text(row.u ?? table.unit),
+          text(displayUnit(row.u ?? table.unit, category)),
           ...table.cols.map((column, index) => text(formatFactValue(
             table.data?.[rowIndex]?.[index] ?? counts[`${row.l}::${column}`] ?? (table.columnOffset + index === 0 ? counts[row.l] : undefined) ?? "-",
-            row.u ?? table.unit,
+            unitForColumn(row.u ?? table.unit, table.columnKeys[table.columnOffset + index], table.columnKeys),
+            category,
           ))),
         ]),
         theme: "plain",

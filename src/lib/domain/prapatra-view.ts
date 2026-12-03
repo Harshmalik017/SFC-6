@@ -6,6 +6,8 @@ import type {
   PrapatraUnit,
   PrapatraValue,
 } from "@/lib/api/prapatra-types";
+import { amountForDisplay, displayUnit, formatAmount, MONEY_SCALE, unitForColumn } from "./currency";
+import { numericValue } from "./numbers";
 
 export type DisplayValueState = "value" | "missing" | "not-applicable";
 
@@ -65,13 +67,39 @@ export function displayValue(
   return { state: "value", display: raw, raw };
 }
 
-export function displaySummaryValue(value: PrapatraValue) {
+export function displaySummaryValue(value: PrapatraValue, unit = "", category?: string) {
   if (value === null) return "Not reported";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") {
-    return value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    return MONEY_SCALE[unit] ? formatAmount(String(value), unit, category) : value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
   }
-  return value;
+  return formatAmount(value, unit, category);
+}
+
+export function formForDownload(form: PrapatraForm, category?: string) {
+  const keys = headerColumns(form, "en").map((column) => column.key);
+  const unitOf = (unit: PrapatraUnit) => MONEY_SCALE[UNIT_LABELS[unit]] ? category === "Government Schemes" ? "INR_LAKH" : "INR_CRORE" : unit;
+  const valuesOf = (values: Record<string, PrapatraValue>, unit: PrapatraUnit): Record<string, PrapatraValue> =>
+    Object.fromEntries(Object.entries(values).map(([key, value]) => {
+      const number = numericValue(value);
+      const sourceUnit = unitForColumn(UNIT_LABELS[unit], key, keys);
+      return [key, number !== undefined && MONEY_SCALE[sourceUnit]
+        ? typeof value === "number" ? amountForDisplay(number, sourceUnit, category) : String(amountForDisplay(number, sourceUnit, category))
+        : value] as const;
+    }));
+  const valueUnitsOf = (values: Record<string, PrapatraValue> | null | undefined, unit: PrapatraUnit) =>
+    Object.keys(values ?? {}).some((key) => unitForColumn(UNIT_LABELS[unit], key, keys) !== UNIT_LABELS[unit])
+      ? { valueUnits: Object.fromEntries(Object.keys(values ?? {}).map((key) => [key, displayUnit(unitForColumn(UNIT_LABELS[unit], key, keys), category)])) }
+      : {};
+  return {
+    ...form, unit: unitOf(form.unit),
+    items: form.items.map((item) => ({
+      ...item, unit: unitOf(item.unit ?? form.unit), ...valueUnitsOf(item.values, item.unit ?? form.unit),
+      values: item.values ? valuesOf(item.values, item.unit ?? form.unit) : item.values,
+    })),
+    total: form.total && { ...form.total, ...valueUnitsOf(form.total.values, form.unit), values: valuesOf(form.total.values, form.unit) },
+    check: form.check && Object.fromEntries(Object.entries(form.check).map(([key, check]) => [key, { ...check, ...valueUnitsOf(check.values, form.unit), values: valuesOf(check.values, form.unit) }])),
+  };
 }
 
 export type HeaderColumn = {

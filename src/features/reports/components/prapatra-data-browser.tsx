@@ -279,6 +279,7 @@ export function PrapatraDataBrowser({ initialQuery = "" }: { initialQuery?: stri
                 <PrapatraFormTable
                   key={form.formNo}
                   form={form}
+                  entityType={selected.entity.entityType}
                   language={applied.language}
                   entityId={selected.entity.entityId}
                 />

@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { root, loadTs } from "./helpers/load-ts.mjs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const { parsePrapatraResponse } = loadTs("src/lib/api/prapatra-types.ts");
 const { ENTITY_DOMAINS } = loadTs("src/lib/domain/entity-domain.ts");
-const { displayValue, headerColumns, headerGroups, pivotYearRows, sectionRows, tableBlocks } = loadTs("src/lib/domain/prapatra-view.ts");
+const { displayValue, displaySummaryValue, formForDownload, headerColumns, headerGroups, pivotYearRows, sectionRows, tableBlocks } = loadTs("src/lib/domain/prapatra-view.ts");
+const { PrapatraFormTable } = loadTs("src/features/reports/components/prapatra-form-table.tsx");
 const { analysePrapatraEntity } = loadTs("src/features/reports/quality.ts");
 
 const response = {
@@ -143,6 +146,79 @@ test("grouped headers keep API year columns together", () => {
     { key: "2020-21", label: "2020-21", colspan: 2, grouped: true },
     { key: "total", label: undefined, colspan: 1, grouped: false },
   ]);
+});
+
+test("reported forms and JSON exports convert declared money units to crore while preserving other values", () => {
+  const form = {
+    formNo: 1, title: "Money", titleHi: "Money", unit: "INR", columns: [{ key: "value", label: "Value" }],
+    items: [
+      { head: "", subHead: null, labelHi: "Rupees", values: { value: 12500000 } },
+      { head: "", subHead: null, labelHi: "Thousands", unit: "INR_THOUSAND", values: { value: 12500 } },
+      { head: "", subHead: null, labelHi: "Lakhs", unit: "INR_LAKH", values: { value: "125" } },
+      { head: "", subHead: null, labelHi: "Count", unit: "COUNT", values: { value: 12500000 } },
+      { head: "", subHead: null, labelHi: "Share", unit: "PERCENT", values: { value: 25 } },
+      { head: "", subHead: null, labelHi: "Missing", values: { value: null, zero: 0, answer: false } },
+    ],
+    total: { labelHi: "Total", values: { value: 12500000 } },
+    check: { amount: { labelHi: "Check", values: { value: 12500000 } } },
+  };
+  const original = structuredClone(form);
+  const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form, entityId: "test" }));
+  assert.match(html, /₹ Cr\./);
+  assert.equal((html.match(/>1\.25<\/[td]+>/g) ?? []).length, 5);
+  assert.match(html, />1,25,00,000<\/td>/);
+  assert.match(html, />25<\/td>/);
+  assert.doesNotMatch(html, /₹ lakh|₹ thousand/);
+  assert.equal(displaySummaryValue(1, "₹"), "0");
+  const exported = formForDownload(form);
+  assert.equal(exported.unit, "INR_CRORE");
+  assert.deepEqual(exported.items.slice(0, 3).map((item) => item.values.value), [1.25, 1.25, "1.25"]);
+  assert.equal(exported.items[3].unit, "COUNT");
+  assert.equal(exported.items[3].values.value, 12500000);
+  assert.equal(exported.items[4].values.value, 25);
+  assert.deepEqual(exported.items[5].values, { value: null, zero: 0, answer: false });
+  assert.equal(exported.total.values.value, 1.25);
+  assert.equal(exported.check.amount.values.value, 1.25);
+  assert.deepEqual(form, original);
+});
+
+test("mixed salary and asset forms convert only monetary columns, and rate revision years stay unchanged", () => {
+  const form = (keys, values, unit = "MIXED") => ({
+    formNo: 7, unit, title: "Mixed fields", titleHi: "Mixed fields",
+    columns: keys.map((key) => ({ key, label: key })),
+    items: [{ head: "", subHead: null, labelHi: "Total", values }],
+  });
+  const salary = form(["2024-25.sanctioned", "2024-25.working", "2024-25.salary"], { "2024-25.sanctioned": 200, "2024-25.working": 150, "2024-25.salary": 12500000 });
+  const assets = form(["count", "value", "maintenance"], { count: 100, value: 12500000, maintenance: 12500000 });
+  const rates = form(["lastRevisionFy", "currentRate"], { lastRevisionFy: 2025, currentRate: 12500000 }, "INR");
+  for (const source of [salary, assets, rates]) {
+    const original = structuredClone(source);
+    const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form: source, entityId: "test" }));
+    assert.match(html, /₹ Cr\./);
+    assert.match(html, />1\.25<\/td>/);
+    assert.doesNotMatch(html, />1,25,00,000<\/td>/);
+    assert.deepEqual(source, original);
+  }
+  const staffExport = formForDownload(salary).items[0];
+  assert.deepEqual(staffExport.values, { "2024-25.sanctioned": 200, "2024-25.working": 150, "2024-25.salary": 1.25 });
+  assert.equal(staffExport.valueUnits["2024-25.salary"], "₹ Cr.");
+  assert.deepEqual(formForDownload(assets).items[0].values, { count: 100, value: 1.25, maintenance: 1.25 });
+  assert.deepEqual(formForDownload(rates).items[0].values, { lastRevisionFy: 2025, currentRate: 1.25 });
+});
+
+test("scheme form views and JSON downloads consistently use lakh and two-decimal amounts", () => {
+  const form = {
+    formNo: 4, title: "Schemes", titleHi: "Schemes", unit: "INR",
+    columns: [{ key: "2024-25.received" }, { key: "2024-25.used" }],
+    items: [{ head: "", subHead: null, labelHi: "MGNREGA", values: { "2024-25.received": 1234567, "2024-25.used": 765432 } }],
+  };
+  const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form, entityId: "test", entityType: "kshetra-panchayat" }));
+  assert.match(html, /₹ lakh/);
+  assert.match(html, />12\.35<\/td>/);
+  assert.match(html, />7\.65<\/td>/);
+  const exported = formForDownload(form, "Government Schemes");
+  assert.equal(exported.unit, "INR_LAKH");
+  assert.deepEqual(exported.items[0].values, { "2024-25.received": 12.35, "2024-25.used": 7.65 });
 });
 
 test("form rows are grouped under head and sub-head sections without losing any row", () => {

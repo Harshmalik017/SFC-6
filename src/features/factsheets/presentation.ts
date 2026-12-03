@@ -1,5 +1,6 @@
 import { FACTSHEET_YEARS, nr, type Cat, type Tbl } from "./model";
 import { numericValue, type Counts } from "@/lib/domain/numbers";
+import { unitForColumn } from "@/lib/domain/currency";
 
 export type Observation = {
   period: string;
@@ -21,7 +22,7 @@ export type Metric = {
   observations: Observation[];
 };
 export type SummaryPanel = { id: string; title: string; category: Cat; unit: string; metrics: Metric[]; years: string[]; chart: boolean; kind: "line" | "bar" | "donut" | "table" };
-export type FactsheetPresentation = { panels: SummaryPanel[]; cards: Metric[]; metrics: Metric[]; represented: number; total: number; years: string[] };
+export type FactsheetPresentation = { panels: SummaryPanel[]; cards: Metric[]; metrics: Metric[]; sourceMetrics: Metric[]; represented: number; total: number; years: string[] };
 
 export function reportingYears(keys: string[], fallback = true) {
   const years = keys.flatMap((key) => /^(\d{4}-\d{2})(?:\.|$)/.exec(key)?.[1] ?? []);
@@ -40,17 +41,72 @@ export function observation(display: string, period: string): Observation {
   };
 }
 
+export function sumMetrics(group: Metric[], label: string, context = group[0]?.context): Metric {
+  const first = group[0];
+  if (!first) throw new Error("A summary total requires at least one source indicator.");
+  const periods = [...new Set(group.flatMap((metric) => metric.observations.map((item) => item.period)))].sort();
+  return {
+    ...first, label, context,
+    observations: periods.map((period) => {
+      const values = group.map((metric) => metric.observations.find((item) => item.period === period));
+      if (group.some((metric) => metric.unit !== first.unit)) return observation("Unavailable (incompatible units)", period);
+      if (values.some((item) => item?.value === undefined)) return observation("Unavailable (incomplete components)", period);
+      const coverage = values[0]?.coverage;
+      if (group.length > 1 && values.some((item) => item?.coverage !== coverage || coverage && !/^(\d+)\/\1$/.test(coverage))) {
+        return observation("Unavailable (incomplete or mismatched reporting coverage)", period);
+      }
+      const value = values.reduce((sum, item) => sum + item!.value!, 0);
+      if (!Number.isFinite(value)) return observation("Unavailable (calculation range exceeded)", period);
+      return observation(`${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}${coverage ? ` [${coverage}]` : ""}`, period);
+    }),
+  };
+}
+
+function otherFamily(metric: Metric) {
+  if (!/^(?:₹(?: thousand| lakh)?|Number|km|sq km|hectare|sq m|kilolitre|metric tonne|litre)$/.test(metric.unit)) return;
+  const match = /^((?:total|कुल|योग)\s+)?(?:others?\b|अन्य)(.*)$/i.exec(metric.label);
+  if (!match) return;
+  const family = match[2].replace(/,?\s*if any\b/i, "").replace(/\b(?:sub)?total\b/gi, "").split(/\s*[-–—]\s*|\s*\(/)[0].trim().toLowerCase();
+  return { family, total: !!match[1] || /\b(?:sub)?total\b/i.test(metric.label), parent: metric.context?.replace(/\s*\/\s*\((?:[ivxlcdm]+|\d+)\).*$/i, "") ?? "" };
+}
+
+function combineOthers(metrics: Metric[]): Metric[] {
+  const others = metrics.flatMap((metric) => {
+    const info = otherFamily(metric);
+    return info ? [{ metric, ...info }] : [];
+  });
+  const groups = new Map<string, typeof others>();
+  for (const item of others.filter((item) => !item.total)) {
+    const key = JSON.stringify([item.family, item.parent, item.metric.unit, item.metric.dimension, item.metric.annual]);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  const replacements = new Map<Metric, Metric | undefined>();
+  for (const group of groups.values()) {
+    const first = group[0];
+    const peers = [...groups.values()].filter(([item]) => item.family === first.family && item.metric.unit === first.metric.unit && item.metric.dimension === first.metric.dimension);
+    const totals = others.filter((item) => item.total && item.family === first.family && item.metric.unit === first.metric.unit && item.metric.dimension === first.metric.dimension && (item.parent === first.parent || peers.length === 1));
+    const total = totals.length === 1 ? totals[0].metric : undefined;
+    if (!total && group.length === 1 && !/\bitem\s+\d+|\((?:[ivxlcdm]+|\d+)\)\s*$/i.test(first.metric.label)) continue;
+    for (const item of group) replacements.set(item.metric, undefined);
+    if (total) replacements.set(total, { ...total, label: "Others total", context: first.parent });
+    else replacements.set(first.metric, sumMetrics(group.map((item) => item.metric), "Others total", first.parent));
+  }
+  return metrics.flatMap((metric) => replacements.has(metric) ? replacements.get(metric) ?? [] : [metric]);
+}
+
 const priority = (metric: Metric) => /grand total|^total$|total population|own revenue total|own.source share|expenditure \/ receipts|amount received/i.test(metric.label) ? 0
   : /total|population|grant|sfc|cfc|balance|road length|working|water/i.test(metric.label) ? 1 : 2;
 
 export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = false): FactsheetPresentation {
   const metrics: Metric[] = [];
+  const sourceMetrics: Metric[] = [];
   const candidates: SummaryPanel[] = [];
   tables.forEach((table) => {
+    if (table.cat === "Key Percentages") return;
     const keys = table.columnKeys ?? table.cols;
     const annual = keys.some((key) => /^\d{4}-\d{2}(?:\.|$)/.test(key));
     const dimensions = annual ? [...new Set(keys.filter((key) => /^\d{4}-\d{2}(?:\.|$)/.test(key)).map((key) => key.slice(7)))] : [""];
-    const tableMetrics: Metric[] = [];
+    const rawMetrics: Metric[] = [];
     table.rows.forEach((row, rowIndex) => {
       const { l: label, u } = nr(row);
       dimensions.forEach((dimension) => {
@@ -63,14 +119,17 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
         });
         const metric: Metric = {
           id: `${table.id}:${rowIndex}:${dimension}`, indicatorId: `${table.id}:${rowIndex}`,
-          label, context: table.contexts?.[rowIndex], unit: u ?? table.unit,
+          label, context: table.contexts?.[rowIndex], unit: annual ? unitForColumn(u ?? table.unit, keys.find((key) => /^\d{4}-\d{2}(?:\.|$)/.test(key) && key.slice(7) === dimension)!, keys) : u ?? table.unit,
           source: table.sourceLabel ?? table.src, category: table.cat, annual, dimension: dimension.replace(/^\./, "").replace(/_/g, " "),
           observations,
         };
-        metrics.push(metric);
-        tableMetrics.push(metric);
+        rawMetrics.push(metric);
       });
     });
+    // Calculations retain source rows even when Other items collapse in the presentation.
+    sourceMetrics.push(...rawMetrics);
+    const tableMetrics = combineOthers(rawMetrics);
+    metrics.push(...tableMetrics);
     const groups = new Map<string, Metric[]>();
     for (const metric of tableMetrics) {
       const key = `${metric.annual ? metric.unit : "snapshot"}:${metric.dimension}`;
@@ -79,7 +138,7 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
     for (const [key, values] of groups) {
       const ranked = [...values].sort((a, b) => priority(a) - priority(b));
       const chunkSize = annual ? 4 : 6;
-      for (let offset = 0; offset < (forPdf ? Math.min(chunkSize, ranked.length) : ranked.length); offset += chunkSize) {
+      for (let offset = 0; offset < ranked.length; offset += chunkSize) {
       const chosen = ranked.slice(offset, offset + chunkSize);
       candidates.push({
         id: `${table.id}:${key}:${offset}`, title: `${table.title}${chosen[0]?.dimension ? ` · ${chosen[0].dimension}` : ""}${offset ? ` · continued` : ""}`,
@@ -92,30 +151,30 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
     const composition = compositionPanel(table, tableMetrics);
     if (composition) candidates.push(composition);
   });
-  // Give every category a place before spending the remaining fixed PDF budget.
-  const grouped = new Map<string, SummaryPanel[]>();
-  for (const panel of candidates) {
-    const key = panel.kind === "donut" ? panel.id : panel.title.replace(/^(Nagar Nigam|Nagar Palika Parishad|Nagar Panchayat|Unclassified|Not yet classified) \/ /, "");
-    grouped.set(`${panel.category}:${key}:${panel.unit}`, [...(grouped.get(`${panel.category}:${key}:${panel.unit}`) ?? []), panel]);
+  let visible = candidates;
+  if (forPdf) {
+    const bodyPrefix = /^(Nagar Nigam|Nagar Palika Parishad|Nagar Panchayat|Unclassified|Not yet classified) \/ /;
+    const grouped = new Map<string, SummaryPanel[]>();
+    for (const panel of candidates) {
+      const key = panel.kind === "donut" ? panel.id : `${panel.category}:${panel.title.replace(bodyPrefix, "")}:${panel.unit}`;
+      grouped.set(key, [...(grouped.get(key) ?? []), panel]);
+    }
+    visible = [...grouped.values()].flatMap((panels): SummaryPanel[] => {
+      if (panels.length === 1 || panels.some((panel) => !bodyPrefix.test(panel.title))) return panels;
+      const rows = new Map<string, Metric[]>();
+      for (const panel of panels) for (const metric of panel.metrics) {
+        const key = `${metric.indicatorId.slice(metric.indicatorId.lastIndexOf(":") + 1)}:${metric.dimension}`;
+        rows.set(key, [...(rows.get(key) ?? []), { ...metric, label: `${panel.title.split(" / ")[0]}: ${metric.label}` }]);
+      }
+      return [...rows].map(([key, metrics]) => ({
+        ...panels[0], id: `${panels[0].id}:row:${key}`,
+        title: `${panels[0].title.replace(bodyPrefix, "")}${rows.size > 1 ? ` · ${metrics[0].label.slice(metrics[0].label.indexOf(":") + 2)}` : ""}`,
+        years: [...new Set(panels.flatMap((panel) => panel.years))].sort(), metrics,
+      }));
+    });
   }
-  const compact = forPdf ? [...grouped.values()].map((panels): SummaryPanel => panels.length === 1 ? panels[0] : ({
-    ...panels[0], title: panels[0].title.replace(/^[^/]+ \/ /, ""),
-    years: [...new Set(panels.flatMap((panel) => panel.years))].sort(),
-    metrics: panels.flatMap((panel) => panel.metrics.slice(0, 1).map((metric) => ({
-      ...metric, label: `${panel.title.split(" / ")[0]}: ${metric.label}`,
-    }))),
-  })) : candidates;
-  const selected: SummaryPanel[] = [];
-  const categories = [...new Set(compact.map((panel) => panel.category))];
-  for (const category of categories) {
-    const first = compact.find((panel) => panel.category === category);
-    if (first) selected.push(first);
-  }
-  for (const panel of compact) if (selected.length < 20 && !selected.includes(panel)) selected.push(panel);
-  const order = new Map(compact.map((panel, index) => [panel.id, index]));
-  selected.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-  const visible = forPdf ? selected : compact;
-  const represented = new Set(visible.flatMap((panel) => panel.metrics.map((metric) => metric.indicatorId))).size;
+  const sourceIds = new Set(metrics.map((metric) => metric.indicatorId));
+  const represented = new Set(visible.flatMap((panel) => panel.metrics.filter((metric) => sourceIds.has(metric.indicatorId)).map((metric) => metric.indicatorId))).size;
   const uniqueByIndicator = new Map<string, Metric>();
   for (const metric of metrics) if (!uniqueByIndicator.has(metric.indicatorId)) uniqueByIndicator.set(metric.indicatorId, metric);
   const unique = [...uniqueByIndicator.values()];
@@ -123,7 +182,7 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
   const cardCategories: Cat[] = ["Demography & Profile", "Revenue & Receipts", "Expenditure & Utilisation", "Grants (SFC / CFC)", "Infrastructure & Services", "Human Resources"];
   const cards = cardCategories.flatMap((category) => ranked.find((metric) => metric.category === category) ?? []);
   for (const metric of ranked) if (cards.length < 6 && !cards.includes(metric)) cards.push(metric);
-  return { panels: visible, metrics, cards, represented, total: unique.length, years: reportingYears(metrics.filter((metric) => metric.annual).flatMap((metric) => metric.observations.map((item) => item.period)), false) };
+  return { panels: visible, metrics, sourceMetrics, cards, represented, total: unique.length, years: reportingYears(metrics.filter((metric) => metric.annual).flatMap((metric) => metric.observations.map((item) => item.period)), false) };
 }
 
 function compositionPanel(table: Tbl, metrics: Metric[]): SummaryPanel | undefined {

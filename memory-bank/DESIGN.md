@@ -20,7 +20,7 @@
 - Keep the exporter in `src/features/factsheets/pdf/`; load it and fonts only after the export action.
 - Cards, bar charts, trend lines, valid part-to-whole donut charts and compact visible exact-value tables. All current factsheet indicators are in the main layout, not hidden behind a summary.
 - A4 portrait, hierarchy-colored cards, Rural/Urban labels, repeated identity headings and page-number footers.
-- Export the same mixed visual design regardless of category visibility, with a hard maximum of four pages and as many indicators as fit readably. Exclude navigation, Retry and operational error notices.
+- Export the same mixed visual design regardless of category visibility, including all factsheet indicators with automatic A4 pagination. Measure bilingual headings and panels instead of clipping content or enforcing a four-page maximum. Exclude navigation, Retry and operational error notices.
 - Share metric selection and chart geometry between responsive SVG and vector PDF. Keep missing periods as gaps; retain all available years. Long/unrepresentable layouts fail explicitly, never clip or shrink below readable fonts.
 - Summary PDF preserves source labels and links conceptually to screen calculation detail; full definitions are also searchable metadata. The retained full-table renderer preserves its existing source/calculation cards and wide-column panels for compatibility.
 - Keep normalized units/percentage labels and distinguish snapshots from annual series. Coverage brackets do not mean certified statewide completeness.

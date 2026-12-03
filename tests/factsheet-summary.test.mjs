@@ -2,20 +2,356 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { jsPDF } from "jspdf";
 import { loadTs, root } from "./helpers/load-ts.mjs";
 
 const { buildPresentation, observation, chartGeometry } = loadTs("src/features/factsheets/presentation.ts");
-const { compactTables, calculatedTables } = loadTs("src/features/factsheets/indicators.ts");
+const { compactTables, calculatedTables, formTable } = loadTs("src/features/factsheets/indicators.ts");
 const { buildSections, parseAnswer } = loadTs("src/features/factsheets/summary-model.ts");
+const { FactsheetSummary } = loadTs("src/features/factsheets/components/factsheet-summary.tsx");
 const { createSummaryPdf } = loadTs("src/features/factsheets/pdf/summary-pdf.ts");
 const { FACTSHEET_FORMATS } = loadTs("src/features/factsheets/formats.ts");
 const { factsheetWorkbook } = loadTs("src/features/factsheets/xls.ts");
 const { loadFactsheetFormat } = loadTs("src/features/factsheets/templates.ts");
+const { factsheetSections } = loadTs("src/features/factsheets/components/sections.tsx");
+const { FactTable } = loadTs("src/features/factsheets/components/fact-table.tsx");
+const { formatFactValue } = loadTs("src/features/factsheets/model.ts");
+const { categoryHeading } = loadTs("src/features/factsheets/headings.ts");
+const { coverageHeadings } = loadTs("src/features/factsheets/templates.ts");
+const schemas = JSON.parse(fs.readFileSync(path.join(root, "src/features/factsheets/form-schemas.json"), "utf8"));
 const fonts = {
   regular: fs.readFileSync(path.join(root, "public/fonts/Hind-Regular.ttf")).toString("base64"),
   bold: fs.readFileSync(path.join(root, "public/fonts/Hind-Bold.ttf")).toString("base64"),
 };
 const base = { id: "gram-panchayat-form-3", title: "Income", cat: "Revenue & Receipts", src: "Form 3", unit: "₹ lakh", cols: ["2024-25", "2025-26", "2026-27"], columnKeys: ["2024-25", "2025-26", "2026-27"], rows: ["Grand total"], data: [["0", "Not reported", "1,23,456.78 [2/3]"]] };
+
+test("grants and government schemes retain every source row and its values across entity types", () => {
+  for (const { id: type, forms } of schemas) {
+    for (const form of forms) {
+      const source = formTable(type, form);
+      if (!["Grants (SFC / CFC)", "Government Schemes"].includes(source.cat)) continue;
+      source.data = source.rows.map((_, row) => source.cols.map((__, column) => String(row * 100 + column)));
+      const [table] = compactTables(type, [source]);
+      assert.deepEqual(table.rows.map((row) => row[0]), source.rows.map((row) => row[0].replace(/^\d+\.\s*/, "")), `${type} Form ${form.formNo}`);
+      assert.deepEqual(table.contexts, source.contexts);
+      for (let row = 0; row < source.rows.length; row++) {
+        for (let column = 0; column < source.cols.length; column++) {
+          if (!/^\d{4}-\d{2}(?:\.|$)/.test(source.columnKeys[column])) continue;
+          assert.equal(table.data[row][table.columnKeys.indexOf(source.columnKeys[column])], source.data[row][column], `${type} Form ${form.formNo}, row ${row}, column ${column}`);
+        }
+      }
+    }
+  }
+});
+
+test("Block profile omits elected members, Gram Panchayat counts and wards without changing source forms", () => {
+  const form = schemas.find((entry) => entry.id === "kshetra-panchayat").forms.find((entry) => entry.formNo === 1);
+  const source = formTable("kshetra-panchayat", form);
+  const removed = ["Elected members", "Gram Panchayats in block", "Territorial constituencies/wards (as on 31 March 2025)"];
+  for (const name of removed) assert.ok(source.rows.some((row) => row[0].endsWith(name)));
+  const tables = compactTables("kshetra-panchayat", [source]);
+  const profile = tables.find((table) => table.cat === "Demography & Profile");
+  assert.deepEqual(profile.rows.map((row) => row[0]), ["Total population", "Scheduled Castes", "Scheduled Tribes"]);
+});
+
+test("every factsheet format merges income and spending into one category and year-card group per reporting scope", async () => {
+  for (const format of FACTSHEET_FORMATS) {
+    const { level, tables } = await loadFactsheetFormat(format);
+    const sections = buildSections(tables);
+    const combined = sections.find((section) => section.category === "Income & Spending");
+    assert.ok(combined?.comparisons.length, format.id);
+    assert.ok(sections.every((section) => !["Revenue & Receipts", "Expenditure & Utilisation"].includes(section.category)), format.id);
+    assert.equal(factsheetSections(tables, level.theme).filter((section) => section.cat === "Income & Spending").length, 1);
+    for (const comparison of combined.comparisons) {
+      assert.ok(comparison.income && comparison.spending, `${format.id}: ${comparison.title}`);
+      assert.deepEqual(comparison.cards.map((card) => card.period), comparison.income.years);
+    }
+  }
+});
+
+test("finance cards align years, normalize currency, retain overspending and explain unavailable percentages", () => {
+  const years = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26", "2026-27"];
+  const income = { ...base, unit: "₹ lakh", cols: years, columnKeys: years, data: [["2", "0", "2", "2", "2 [1/2]", "2 [2/2]", "2 [2/2]"]] };
+  const spending = { ...income, id: "gram-panchayat-form-4", cat: "Expenditure & Utilisation", title: "Expenditure", unit: "₹", cols: [...years].reverse(), columnKeys: [...years].reverse(), data: [["100000 [3/3]", "100000 [2/2]", "100000 [1/2]", "0", "Not reported", "1", "250000"]] };
+  const section = buildSections([income, spending])[0];
+  assert.equal(section.category, "Income & Spending");
+  const cards = section.comparisons[0].cards;
+  assert.deepEqual(cards.map((card) => card.percentage), [125, undefined, undefined, 0, undefined, 50, undefined]);
+  assert.match(cards[1].unavailableReason, /positive income/i);
+  assert.match(cards[2].unavailableReason, /reported/i);
+  assert.match(cards[4].unavailableReason, /coverage/i);
+  assert.match(cards[6].unavailableReason, /coverage/i);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [income, spending], theme: { heading: "text-amber-900" } }));
+  assert.match(html, /Income and spending/);
+  assert.match(html, /125\.0%/);
+  assert.match(html, /Spending as % of income/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+  assert.doesNotMatch(html, /Spending ÷ income|indicators included in|Income:|Spending:|Form 3/);
+  assert.equal(buildSections([income])[0].category, "Revenue & Receipts");
+  const solo = { ...income, rows: ["Grand total", "Income component"], data: [income.data[0], income.data[0]] };
+  const soloHtml = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [solo], theme: { heading: "" } }));
+  assert.doesNotMatch(soloHtml, /Indicators included|Income component|Form 3/);
+});
+
+test("merged finance keeps body types separate and retains unmatched groups and periods", () => {
+  const income = (group) => ({ ...base, id: `${group}-nagar-nikay-form-5`, title: `${group} / Income`, cols: ["2024-25"], columnKeys: ["2024-25"], data: [["100"]] });
+  const spending = { ...base, id: "Nagar Nigam-nagar-nikay-form-7", cat: "Expenditure & Utilisation", title: "Nagar Nigam / Expenditure", cols: ["2025-26"], columnKeys: ["2025-26"], data: [["50"]] };
+  const [section] = buildSections([income("Nagar Nigam"), income("Nagar Panchayat"), spending]);
+  assert.equal(section.comparisons.length, 2);
+  assert.deepEqual(section.comparisons[0].cards.map((card) => card.period), ["2024-25", "2025-26"]);
+  assert.ok(section.comparisons.every((group) => group.cards.every((card) => card.percentage === undefined)));
+  assert.equal(section.comparisons[1].spending, undefined);
+  const incompatible = { ...spending, id: "Nagar Nigam-nagar-nikay-form-7", unit: "Number", cols: ["2024-25"], columnKeys: ["2024-25"] };
+  assert.match(buildSections([income("Nagar Nigam"), incompatible])[0].comparisons[0].cards[0].unavailableReason, /units/i);
+});
+
+test("finance cards show compact income and spending source pills once below the yearly cards", () => {
+  const income = { ...base, rows: ["Grand total", "SFC funds", "Own-source revenue", "SFC funds"], data: [["100", "100", "100"], ["20", "20", "20"], ["80", "80", "80"], ["20", "20", "20"]] };
+  const spending = { ...base, id: "gram-panchayat-form-4", cat: "Expenditure & Utilisation", rows: ["Grand total", "Roads", "Sanitation"], data: [["60", "60", "60"], ["40", "40", "40"], ["20", "20", "20"]] };
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [income, spending], theme: { heading: "" } }));
+  assert.match(html, /<ul aria-label="Income sources"/);
+  assert.match(html, /<ul aria-label="Spending heads"/);
+  for (const label of ["SFC funds", "Own-source revenue", "Roads", "Sanitation"]) {
+    assert.equal(html.split(`>${label}</li>`).length - 1, 1, label);
+  }
+  assert.ok(html.indexOf('aria-label="Income sources"') > html.lastIndexOf("</dl>"));
+  assert.match(html, /60\.0%/);
+  assert.doesNotMatch(html, /Spending ÷ income|indicators included in|Income:|Spending:|Form 3/);
+});
+
+test("grant and scheme cards retain years and explicit missing values", () => {
+  const tables = [
+    { ...base, id: "grants", cat: "Grants (SFC / CFC)", title: "State Finance Commission grants", rows: ["Amount received", "Drain repair"], data: [["-", "Not reported", "-"], ["-", "-", "-"]] },
+    { ...base, id: "schemes", cat: "Government Schemes", title: "Key schemes", rows: ["MGNREGA", "Mid-Day Meal Scheme"], data: [["-", "-", "-"], ["-", "-", "-"]] },
+  ];
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables, theme: { heading: "text-amber-900" } }));
+  for (const label of [...tables[1].rows, ...base.cols, "Received", "Used as % of received"]) assert.ok(html.includes(label), label);
+  assert.equal((html.match(/<table\b/g) ?? []).length, 0);
+  assert.match(html, /Both received and used amounts must be reported/);
+  assert.doesNotMatch(html, />0<\/td>/);
+});
+
+test("each government scheme has separate aligned received/used yearly cards and Others stay combined", () => {
+  const table = {
+    ...base, id: "kshetra-panchayat-form-4", cat: "Government Schemes", title: "Key schemes", unit: "₹",
+    cols: ["2024-25 used", "2024-25 received", "2025-26 received", "2025-26 used", "2026-27 received", "2026-27 used"],
+    columnKeys: ["2024-25.used", "2024-25.received", "2025-26.received", "2025-26.used", "2026-27.received", "2026-27.used"],
+    rows: ["MGNREGA", "PM Awas Yojana", "Other scheme - item 1", "Other scheme - item 2"],
+    contexts: ["MGNREGA", "PM Awas", "Others / (i)", "Others / (ii)"],
+    data: [["60", "100", "0", "1", "100", "125"], ["20", "100", "100", "0", "100", "Not reported"], ["10", "20", "20", "10", "20", "10"], ["20", "40", "40", "20", "40", "20"]],
+  };
+  const [section] = buildSections([table]);
+  assert.equal(section.yearTables.length, 0);
+  assert.deepEqual(section.comparisons.map((group) => group.title), ["MGNREGA", "PM Awas Yojana", "Others total"]);
+  assert.ok(section.comparisons.every((group) => group.kind === "schemes"));
+  assert.deepEqual(section.comparisons[0].cards.map((card) => card.percentage), [60, undefined, 125]);
+  assert.deepEqual(section.comparisons[1].cards.map((card) => card.percentage), [20, 0, undefined]);
+  assert.deepEqual(section.comparisons[2].cards.map((card) => card.percentage), [50, 50, 50]);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, /Used as % of received/);
+  assert.match(html, /125\.0%/);
+  assert.doesNotMatch(html, /<table\b|Other scheme - item|Income sources|Spending heads|Received:|Used:/);
+});
+
+test("urban received-only scheme cards preserve duplicate source rows without inventing used amounts", () => {
+  const table = {
+    ...base, id: "Nagar Nigam-nagar-nikay-form-6", title: "Nagar Nigam / Scheme funds", cat: "Government Schemes",
+    rows: ["Drainage scheme", "Drainage scheme", "Grand total"], data: [["100", "0", "100"], ["20", "30", "40"], ["120", "30", "140"]],
+  };
+  const [section] = buildSections([table]);
+  assert.equal(section.comparisons.length, 3);
+  assert.equal(new Set(section.comparisons.map((group) => group.id)).size, 3);
+  assert.equal(section.comparisons[0].title, "Nagar Nigam / Drainage scheme");
+  assert.equal(section.comparisons[0].cards[0].income.display, "100");
+  for (const comparison of section.comparisons) for (const card of comparison.cards) {
+    assert.equal(card.spending.display, "-");
+    assert.equal(card.percentage, undefined);
+  }
+});
+
+test("grant cards use reported received/used totals instead of adding totals to their components", () => {
+  const table = {
+    ...base, id: "kshetra-panchayat-form-5", cat: "Grants (SFC / CFC)", title: "State Finance Commission grants", unit: "₹",
+    cols: ["2024-25 received", "2024-25 used", "2025-26 received", "2025-26 used"],
+    columnKeys: ["2024-25.received", "2024-25.used", "2025-26.received", "2025-26.used"],
+    rows: ["PHC operation", "Other works - item 1", "Other works - item 2", "Grand total"],
+    contexts: ["Works", "Other works / (i)", "Other works / (ii)", "Total"],
+    data: [["50", "30", "0", "0"], ["20", "10", "0", "0"], ["30", "20", "0", "0"], ["100", "60", "0", "1"]],
+  };
+  const central = { ...table, id: "kshetra-panchayat-form-6", title: "Central Finance Commission grants", unit: "₹ thousand" };
+  const [section] = buildSections([table, central]);
+  assert.equal(section.yearTables.length, 0);
+  assert.equal(section.comparisons.length, 2);
+  for (const comparison of section.comparisons) {
+    assert.equal(comparison.kind, "grants");
+    assert.equal(comparison.cards[0].income.display, "100");
+    assert.equal(comparison.cards[0].spending.display, "60");
+    assert.deepEqual(comparison.cards.map((card) => card.percentage), [60, undefined]);
+    assert.match(comparison.cards[1].unavailableReason, /positive received/i);
+  }
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table, central], theme: { heading: "" } }));
+  assert.match(html, /Used as % of received/);
+  assert.match(html, /60\.0%/);
+  assert.match(html, /<ul aria-label="Received sources"/);
+  assert.match(html, /<ul aria-label="Used heads"/);
+  assert.equal((html.match(/>Others total<\/li>/g) ?? []).length, 4);
+  assert.doesNotMatch(html, /indicators reported/);
+  assert.doesNotMatch(html, /Other works - item|<table\b/);
+  assert.doesNotMatch(html, /Used ÷ received|Received:|Used:/);
+});
+
+test("standalone financial percentages are absent from factsheets and coverage, while card percentages remain", () => {
+  const percentages = { ...base, id: "ratios", cat: "Key Percentages", title: "Key financial percentages", unit: "%", rows: ["Own-source share"], data: [["42", "42", "42"]] };
+  const income = { ...base, data: [["100", "100", "100"]] };
+  const spending = { ...income, id: "gram-panchayat-form-4", cat: "Expenditure & Utilisation", data: [["60", "60", "60"]] };
+  const tables = [percentages, income, spending];
+  const presentation = buildPresentation(tables);
+  assert.ok(presentation.metrics.every((metric) => metric.category !== "Key Percentages"));
+  assert.ok(presentation.panels.every((panel) => panel.category !== "Key Percentages"));
+  assert.ok(buildPresentation(tables, {}, true).panels.every((panel) => panel.category !== "Key Percentages"));
+  assert.ok(factsheetSections(tables, { heading: "" }).every((section) => section.cat !== "Key Percentages"));
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables, theme: { heading: "" } }));
+  assert.doesNotMatch(html, /Key financial percentages|Own-source share/);
+  assert.match(html, /60\.0%/);
+  const { FactsheetFormatsBrowser } = loadTs("src/features/factsheets/components/factsheet-formats-browser.tsx");
+  assert.doesNotMatch(renderToStaticMarkup(createElement(FactsheetFormatsBrowser)), /Key financial percentages/);
+});
+
+test("row-based grants prefer expenditure totals and otherwise sum complete spending leaves, never balances", () => {
+  const grant = {
+    ...base, id: "gram-panchayat-form-10", cat: "Grants (SFC / CFC)", title: "State Finance Commission grants",
+    rows: ["Amount received", "CC road", "Drain repair", "Handpump repair", "Roads subtotal", "Balance"], contexts: ["प्राप्त धनराशि", "व्यय / Roads", "व्यय / Drains", "व्यय / Handpumps", "व्यय", "अवशेष"],
+    data: [["100", "100", "100"], ["20", "20", "0"], ["10", "Not reported", "0"], ["30", "30", "0"], ["999", "999", "999"], ["40", "40", "100"]],
+  };
+  const [comparison] = buildSections([grant])[0].comparisons;
+  assert.deepEqual(comparison.cards.map((card) => card.percentage), [60, undefined, 0]);
+  assert.equal(comparison.cards[0].spending.display, "60");
+  const checked = { ...grant, id: "gram-panchayat-form-11", rows: [...grant.rows, "योग (2)"], contexts: [...grant.contexts, "API check: totalExpenditure"], data: [...grant.data, ["75", "80", "0"]] };
+  assert.deepEqual(buildSections([checked])[0].comparisons[0].cards.map((card) => card.percentage), [75, 80, 0]);
+  const others = { ...grant, rows: ["Amount received", "Other (i)", "Other (ii)"], contexts: ["प्राप्त धनराशि", "व्यय / Other / (i)", "व्यय / Other / (ii)"], data: [["100", "100", "100"], ["20", "20", "0"], ["30", "30", "0"]] };
+  assert.deepEqual(buildSections([others])[0].comparisons[0].cards.map((card) => card.percentage), [50, 50, 0]);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [others], theme: { heading: "" } }));
+  assert.match(html, /<ul aria-label="Received sources"/);
+  assert.match(html, /<ul aria-label="Used heads"/);
+  assert.match(html, />Others total<\/li>/);
+  assert.doesNotMatch(html, />Other \([iv]+\)<\/li>|Balance|subtotal/);
+});
+
+test("factsheet displays use crore for money without changing source values, counts or percentages", () => {
+  for (const [value, unit] of [["1,25,00,000", "₹"], ["12,500", "₹ thousand"], ["125", "₹ lakh"], ["1.25", "₹ Cr."]]) {
+    assert.equal(formatFactValue(`${value} [2/3]`, unit), "1.25 [2/3]");
+  }
+  assert.equal(formatFactValue("1", "₹"), "0");
+  assert.equal(formatFactValue("-12500000", "₹"), "-1.25");
+  assert.equal(formatFactValue("0", "₹"), "0");
+  assert.equal(formatFactValue("Not reported [1/2]", "₹"), "Not reported [1/2]");
+  assert.equal(formatFactValue("Unavailable", "₹ lakh"), "Unavailable");
+  assert.equal(formatFactValue("125", "Number"), "125");
+  assert.equal(formatFactValue("125", "%"), "125%");
+  const table = { ...base, unit: "₹", rows: ["Grand total", ["People", "Number"], ["Share", "%"]], data: [["12500000", "-", "-"], ["125", "-", "-"], ["25", "-", "-"]] };
+  const original = structuredClone(table);
+  for (const html of [
+    renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } })),
+    renderToStaticMarkup(createElement(FactTable, { t: table, theme: { heading: "" } })),
+  ]) {
+    assert.match(html, /₹ Cr\./);
+    assert.match(html, />1\.25</);
+    assert.doesNotMatch(html, /12500000|₹ lakh|₹ thousand|indicators reported/);
+  }
+  const xml = factsheetWorkbook([table]);
+  assert.match(xml, /<Data ss:Type="Number">1.25<\/Data>/);
+  assert.match(xml, /<Data ss:Type="Number">125<\/Data>/);
+  assert.match(xml, /<Data ss:Type="Number">25<\/Data>/);
+  assert.deepEqual(table, original);
+});
+
+test("mixed-unit yearly salary uses crore on factsheets and exports without rescaling staff counts", () => {
+  const table = {
+    ...base, id: "gram-panchayat-form-7", cat: "Human Resources", title: "Staffing", unit: "Mixed units",
+    cols: ["Sanctioned", "Working", "Salary"], columnKeys: ["2024-25.sanctioned", "2024-25.working", "2024-25.salary"],
+    data: [["200", "150", "12500000"]],
+  };
+  const metrics = buildPresentation([table]).metrics;
+  assert.deepEqual(metrics.map((metric) => metric.unit), ["Number", "Number", "₹"]);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, />1\.25<\/td>/);
+  assert.match(html, />200<\/td>/);
+  assert.match(html, />150<\/td>/);
+  const fullHtml = renderToStaticMarkup(createElement(FactTable, { t: table, theme: { heading: "" } }));
+  assert.match(fullHtml, />1\.25<\/td>/);
+  const xml = factsheetWorkbook([table]);
+  assert.match(xml, /Salary \(₹ Cr\.\)/);
+  assert.match(xml, /<Data ss:Type="Number">1.25<\/Data>/);
+  assert.match(xml, /<Data ss:Type="Number">200<\/Data>/);
+  assert.match(xml, /<Data ss:Type="Number">150<\/Data>/);
+});
+
+test("Government schemes use lakh with at most two decimals in cards and workbooks without changing ratios", () => {
+  const table = {
+    ...base, id: "kshetra-panchayat-form-4", cat: "Government Schemes", title: "Schemes", unit: "₹",
+    cols: ["Received", "Used"], columnKeys: ["2024-25.received", "2024-25.used"],
+    rows: ["MGNREGA"], data: [["1234567", "765432"]],
+  };
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, /₹ lakh/);
+  assert.match(html, />12\.35</);
+  assert.match(html, />7\.65</);
+  assert.doesNotMatch(html, /₹ Cr\.|\d+\.\d{3,}/);
+  const card = buildSections([table])[0].comparisons[0].cards[0];
+  assert.equal(card.percentage, 765432 / 1234567 * 100);
+  const xml = factsheetWorkbook([table]);
+  assert.match(xml, /₹ lakh/);
+  assert.match(xml, /<Data ss:Type="Number">12.35<\/Data>/);
+  assert.match(xml, /<Data ss:Type="Number">7.65<\/Data>/);
+  assert.equal(table.data[0][0], "1234567");
+});
+
+test("source form headings remain bilingual and deduplicated after curation and across reporting scopes", async () => {
+  const format = FACTSHEET_FORMATS.find((format) => format.id === "block-rural");
+  const { tables } = await loadFactsheetFormat(format);
+  const finance = tables.filter((table) => ["Revenue & Receipts", "Expenditure & Utilisation"].includes(table.cat));
+  const heading = categoryHeading("Income & Spending", [...finance, ...finance]);
+  for (const table of finance) {
+    assert.ok(heading.includes(table.formHeading.en));
+    assert.ok(heading.includes(table.formHeading.hi));
+    assert.equal(heading.split(table.formHeading.hi).length - 1, 1);
+  }
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: finance, theme: { heading: "" } }));
+  for (const table of finance) assert.ok(html.includes(table.formHeading.hi));
+  const { FactsheetFormatsBrowser } = loadTs("src/features/factsheets/components/factsheet-formats-browser.tsx");
+  const headings = coverageHeadings();
+  const reports = renderToStaticMarkup(createElement(FactsheetFormatsBrowser, { headings }));
+  assert.ok(reports.includes(headings["Government Schemes"]));
+  assert.match(headings["Government Schemes"], /[A-Za-z]/);
+  assert.match(headings["Government Schemes"], /[\u0900-\u097f]/);
+});
+
+test("Other items become one total per source group without mixing units, sections or incomplete cohorts", () => {
+  const table = {
+    ...base, id: "other-items", cat: "Government Schemes",
+    rows: ["Other scheme - item 1", "Other scheme - item 2", "MGNREGA"],
+    contexts: ["Schemes / (i)", "Schemes / (ii)", "Schemes"],
+    data: [["10", "0", "10 [1/2]"], ["20", "Not reported", "20 [1/2]"], ["50", "50", "50"]],
+  };
+  const metrics = buildPresentation([table]).metrics;
+  assert.deepEqual(metrics.map((metric) => metric.label), ["Others total", "MGNREGA"]);
+  assert.deepEqual(metrics[0].observations.map((item) => item.value), [30, undefined, undefined]);
+  assert.match(metrics[0].observations[1].display, /incomplete/i);
+  assert.match(metrics[0].observations[2].display, /coverage/i);
+  assert.equal(table.rows.length, 3, "Source forms and full-data exports remain unchanged");
+  const explicit = { ...table, rows: [...table.rows, "Total other scheme"], contexts: [...table.contexts, "Total"], data: [...table.data, ["25", "0", "30 [1/2]"]] };
+  assert.deepEqual(buildPresentation([explicit]).metrics.map((metric) => metric.label), ["MGNREGA", "Others total"]);
+  assert.equal(buildPresentation([explicit]).metrics.at(-1).observations[0].value, 25);
+  const complete = { ...table, data: [["0 [2/2]", "0", "0"], ["20 [2/2]", "0", "0"], ["50", "50", "50"]] };
+  assert.equal(buildPresentation([complete]).metrics[0].observations[0].display, "20 [2/2]");
+  const separate = { ...table, rows: [["Other (i)", "₹"], ["Other (ii)", "₹ thousand"], ["Other (iii)", "₹"]], contexts: ["A / (i)", "A / (ii)", "B / (iii)"] };
+  assert.equal(buildPresentation([separate]).metrics.length, 3);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, /Others total/);
+  assert.doesNotMatch(html, /Other scheme - item/);
+});
 
 test("annual presentation retains extra years, zero, gaps and separate reporting coverage", () => {
   const [table] = compactTables("gram-panchayat", [base]);
@@ -85,7 +421,8 @@ test("XLS workbook lists every indicator row with typed numbers, coverage commen
   assert.equal(xml.match(/<Worksheet /g).length, 2);
   assert.match(xml, /ss:Name="Income &amp; funds"/);
   assert.match(xml, /ss:Name="Income &amp; funds 2"/);
-  assert.match(xml, /<Data ss:Type="Number">123456.78<\/Data><Comment><Data>Reported by 2\/3 bodies/);
+  assert.match(xml, /<Data ss:Type="Number">1234.57<\/Data><Comment><Data>Reported by 2\/3 bodies/);
+  assert.match(xml, /₹ Cr\./);
   assert.match(xml, /SFC &lt;funds&gt;/);
   assert.equal(xml.match(/<Row>/g).length, 8);
 });
@@ -165,16 +502,48 @@ test("chart scale includes negative values and percentages greater than 100", ()
   assert.ok(geometry.y(150) < geometry.y(0));
 });
 
-test("all seven summary PDFs keep A4 portrait and a hard four-page cap with real fonts", async () => {
+test("all seven summary PDFs keep A4 portrait and paginate all source indicators with real fonts", async () => {
+  let expanded = false;
   for (const format of FACTSHEET_FORMATS) {
     const { level, tables } = await loadFactsheetFormat(format);
     for (const populated of [false, true]) {
       const inputs = populated ? tables.map((table) => ({ ...table, data: table.rows.map((_, row) => table.cols.map((__, column) => column === 2 ? "Not reported" : `${(row + 1) * 1234 + column} [2/3]`)) })) : tables;
       const doc = createSummaryPdf({ title: "Example / ग्राम पंचायत", levelLabel: level.label, levelSlug: level.slug, view: format.view, tables: inputs, counts: {}, fonts });
-      assert.ok(doc.getNumberOfPages() <= 4, `${format.id} ${populated}`);
+      expanded ||= doc.getNumberOfPages() > 4;
       assert.ok(doc.getNumberOfPages() >= 1);
       assert.ok(Math.abs(doc.internal.pageSize.getWidth() - 210) < 0.1);
       assert.match(doc.output(), /\/FontFile2/);
     }
+  }
+  assert.ok(expanded, "Long bilingual factsheets must expand rather than omit indicators or clip content");
+});
+
+test("PDFs include every scheme, bilingual source headings and lakh amounts inside readable page bounds", () => {
+  const form = schemas.find((type) => type.id === "kshetra-panchayat").forms.find((form) => form.formNo === 4);
+  const table = {
+    ...base, id: "kshetra-panchayat-form-4", cat: "Government Schemes", title: "Schemes", unit: "₹",
+    formHeading: { en: form.title, hi: form.titleHi },
+    rows: Array.from({ length: 25 }, (_, index) => `Scheme ${index + 1}`),
+    data: Array.from({ length: 25 }, () => ["1234567", "765432", "0"]),
+  };
+  const drawn = [];
+  const event = ["preProcessText", function (payload) {
+    drawn.push({ text: payload.text.flat().join(" "), y: payload.y });
+  }];
+  jsPDF.API.events.push(event);
+  try {
+    const doc = createSummaryPdf({ title: "Schemes", levelLabel: "Block", levelSlug: "block", tables: [table], counts: {}, fonts });
+    assert.ok(doc.getNumberOfPages() > 1);
+    const text = drawn.map((item) => item.text).join(" ");
+    const compact = (value) => value.replace(/\s+/g, "");
+    for (const title of [form.title, form.titleHi]) assert.ok(compact(text).includes(compact(title)), title);
+    for (const name of table.rows) assert.ok(text.includes(name), name);
+    assert.match(text, /INR\s+lakh/);
+    assert.doesNotMatch(text, /INR\s+Cr\.|\d+\.\d{3,}/);
+    assert.ok(drawn.every((item) => item.y >= 10 && item.y <= 291), "PDF text must remain inside A4 margins");
+    const presentation = buildPresentation([table], {}, true);
+    assert.equal(presentation.represented, presentation.total);
+  } finally {
+    jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1);
   }
 });
