@@ -24,8 +24,8 @@ export function XlsDownloadButton({ tables, counts, title, label, theme }: { tab
   };
   return <>
     <Button type="button" variant="outline" size="sm" className="shrink-0 text-xs" onClick={() => setOpen(true)}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />XLS</Button>
-    {open && <Dialog title={`${text(label)} - ${text("Table view")}`} closeLabel={text("Close table view")} onClose={() => setOpen(false)} headerActions={<Button type="button" variant="outline" onClick={download}><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />{text("Download XLS")}</Button>}>
-      {tables.map((table) => <FactTable key={table.id} t={table} counts={counts} theme={theme} />)}
+    {open && <Dialog title={text("Table view")} heading={<p className="mt-1 break-words text-xs text-amber-900">{text(title)}</p>} icon={<FileSpreadsheet className="h-5 w-5" />} headerClass={theme.card} closeLabel={text("Close table view")} onClose={() => setOpen(false)} headerActions={<Button type="button" variant="outline" onClick={download}><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />{text("Download XLS")}</Button>}>
+      {tables.map((table) => <FactTable key={table.id} t={table} counts={counts} theme={theme} preview />)}
     </Dialog>}
   </>;
 }

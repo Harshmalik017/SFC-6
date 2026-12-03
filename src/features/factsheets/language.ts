@@ -7,6 +7,7 @@ export type FactsheetLanguage = Exclude<PrapatraLanguage, "both">;
 const LABELS: Record<string, string> = {
   "Annual income and spending": "वार्षिक आय एवं व्यय",
   "Annual comparisons": "वार्षिक तुलना",
+  "Annual change": "वार्षिक परिवर्तन",
   "Annual change shown beside each value": "प्रत्येक मान के साथ वार्षिक परिवर्तन दर्शाया गया है",
   "Loading selected form…": "चयनित प्रपत्र लोड हो रहा है…",
   salary: "वेतन",

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, CalendarDays, Check, CircleAlert, Percent, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatFactValue, type Tbl, type Theme } from "../model";
 import { buildSections, type Answer, type AnswerTable, type CardGroup, type CardModel, type FinanceComparison, type YearTable } from "../summary-model";
@@ -35,7 +35,7 @@ function NumberCard({ card, color, heading, title }: { card: CardModel; color: s
         return <div key={part} className={`min-w-0 rounded-xl border p-2.5 ${part === "male" ? "border-blue-200 bg-blue-50 text-blue-950" : "border-pink-200 bg-pink-50 text-pink-950"}`}>
           <dt className="flex items-center justify-center gap-1.5 text-xs font-medium"><CardIcon label={part} unit={card.unit} className="h-3.5 w-3.5 shrink-0" />{text(part === "male" ? "Male" : "Female")}</dt>
           <dd className="mt-1 break-words text-base font-semibold leading-tight tabular-nums">{text(formatFactValue(population[part], card.unit))}</dd>
-          <dd className="mt-1 text-[11px] leading-snug tabular-nums"><span className={`inline-block max-w-full break-words rounded-full border px-2 py-0.5 font-medium ${part === "male" ? "border-blue-200 bg-blue-100" : "border-pink-200 bg-pink-100"}`}>{text(share === undefined ? "Share unavailable" : `${share.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% of total`)}</span></dd>
+          <dd className="mt-1 text-[11px] leading-snug tabular-nums"><span className={`inline-block max-w-full break-words rounded-full border px-2 py-0.5 font-medium ${part === "male" ? "border-blue-200 bg-blue-100" : "border-pink-200 bg-pink-100"}`}>{text(share === undefined ? "Share unavailable" : `${share.toLocaleString("en-IN", { maximumFractionDigits: 0 })}% of total`)}</span></dd>
         </div>;
       })}
     </dl>
@@ -123,18 +123,31 @@ function TimelineYear({ period, color, children }: { period: string; color: stri
   </li>;
 }
 
+function TimelineYearHeading() {
+  const { text } = useFactsheetLanguage();
+  return <span className="flex flex-col items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-100/80 px-1 py-2 text-center text-xs font-bold text-amber-950"><CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0" />{text("Year")}</span>;
+}
+
 function TotalYearCards({ table, heading, color }: { table: YearTable; heading: string; color: string }) {
   const { text } = useFactsheetLanguage();
   const row = table.rows[0];
+  const unit = displayUnit(table.unit, undefined, "₹ lakh");
   return <article className="clay-panel min-w-0 space-y-3 rounded-2xl p-3 sm:p-4">
-    <div className="flex items-start gap-2">
+    <header className="flex items-start gap-2 rounded-xl border p-3" style={{ background: `color-mix(in srgb, ${color} 18%, #fffaf0)`, borderColor: `color-mix(in srgb, ${color} 30%, #fffaf0)` }}>
       <span className="rounded-xl p-2" style={{ color, background: `color-mix(in srgb, ${color} 12%, #fffaf0)` }}><CardIcon label={table.title} unit={table.unit} className="h-4 w-4" /></span>
-      <div className="min-w-0 space-y-1"><h3 className="break-words text-sm font-semibold leading-snug text-amber-950">{text(table.title)}</h3><p className={`text-[11px] ${heading}`}>{text(row.label)} · {text(displayUnit(table.unit))}</p></div>
+      <div className="min-w-0 space-y-1"><h3 className="break-words text-sm font-semibold leading-snug text-amber-950">{text(table.title)}</h3><p className={`text-[11px] ${heading}`}>{text(row.label)} · {text(unit)}</p></div>
+    </header>
+    <div aria-hidden="true" className="ml-[18px] hidden min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-stretch gap-2 sm:grid">
+      <TimelineYearHeading />
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white/70 p-2 text-xs font-semibold text-amber-950">
+        <span className="min-w-0 break-words">{text(row.label)}<span className="mt-1 block text-[11px] font-medium text-amber-900">{text(unit)}</span></span>
+        <span className="text-right">{text("Annual change")}</span>
+      </div>
     </div>
     <ol aria-label={`${table.title} by year`} className="ml-1 min-w-0 space-y-2 border-l-2 border-amber-200 pl-3">
       {row.cells.map((cell) => <TimelineYear key={cell.period} period={cell.period} color={color}>
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-1 rounded-xl border border-amber-200/70 bg-white/50 p-2">
-          <p className="min-w-0 break-words text-base font-bold leading-tight tabular-nums text-amber-950">{text(formatFactValue(cell.display, table.unit))}</p>
+          <p className="min-w-0 break-words text-base font-bold leading-tight tabular-nums text-amber-950">{text(formatFactValue(cell.display, table.unit, undefined, "₹ lakh"))}</p>
           <p className="min-w-0 text-[11px]">{cell.change ? <Change {...cell.change} /> : <span className="text-amber-900/60">{text("No change shown")}</span>}</p>
         </div>
       </TimelineYear>)}
@@ -166,7 +179,7 @@ function ComparisonCards({ comparison, heading, color }: { comparison: FinanceCo
   const reason = comparison.cards[0]?.unavailableReason;
   const sharedReason = reason && comparison.cards.every((card) => card.unavailableReason === reason) ? reason : undefined;
   return <article className="clay-panel min-w-0 space-y-3 rounded-2xl p-3 sm:p-4">
-    <div className="flex min-w-0 items-start gap-2">
+    <header className="flex min-w-0 items-start gap-2 rounded-xl border p-3" style={{ background: `color-mix(in srgb, ${color} 18%, #fffaf0)`, borderColor: `color-mix(in srgb, ${color} 30%, #fffaf0)` }}>
       <span className="shrink-0 rounded-xl p-2" style={{ color, background: `color-mix(in srgb, ${color} 12%, #fffaf0)` }}><CardIcon label={comparison.title} unit={comparison.income?.unit ?? comparison.spending?.unit ?? "₹"} className="h-4 w-4" /></span>
       <h3 className="min-w-0 flex-1 break-words pt-1.5 text-sm font-semibold leading-snug text-amber-950">{text(comparison.title)}</h3>
       {comparison.kind !== "schemes" && (!!comparison.income?.includes?.length || !!comparison.spending?.includes?.length) && <details className="relative shrink-0" onKeyDown={(event) => {
@@ -183,15 +196,18 @@ function ComparisonCards({ comparison, heading, color }: { comparison: FinanceCo
           <SourcePills kind={receivedUsed ? "used" : "spending"} items={comparison.spending?.includes} />
         </div>
       </details>}
-    </div>
-    <div aria-hidden="true" className="ml-[18px] hidden min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-end gap-2 text-[11px] font-medium sm:grid">
-      <span className="text-amber-900">{text("Year")}</span>
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)] gap-2 px-2">
+    </header>
+    <div aria-hidden="true" className="ml-[18px] hidden min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-stretch gap-2 sm:grid">
+      <TimelineYearHeading />
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)] gap-2 rounded-xl border border-amber-200/80 bg-white/70 p-2">
         {(["income", "spending"] as const).map((kind) => {
           const Icon = kind === "income" ? ArrowDownLeft : ArrowUpRight;
-          return <span key={kind} className={`flex min-w-0 items-start gap-1 px-1.5 ${kind === "income" ? "text-emerald-900" : "text-orange-900"}`}><Icon className="mt-0.5 h-3 w-3 shrink-0" /><span>{text(labels[kind])}{comparison[kind]?.unit && ` · ${text(displayUnit(comparison[kind].unit, category))}`}</span></span>;
+          return <span key={kind} className={`flex min-w-0 flex-col items-start justify-between gap-1.5 rounded-lg border p-2 ${kind === "income" ? "border-emerald-200 bg-emerald-100/80 text-emerald-950" : "border-orange-200 bg-orange-100/80 text-orange-950"}`}>
+            <span className="flex min-w-0 flex-wrap items-center gap-1 text-xs font-bold"><Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 break-words">{text(labels[kind])}</span></span>
+            {comparison[kind]?.unit && <span className="max-w-full break-words rounded-md bg-white/70 px-1.5 py-0.5 text-[11px] font-medium">{text(displayUnit(comparison[kind].unit, category, "₹ lakh"))}</span>}
+          </span>;
         })}
-        <span className="pl-2 text-amber-900">{text(receivedUsed ? "Used as % of received" : "Spending as % of income")}</span>
+        <span className="flex min-w-0 flex-col gap-1 rounded-lg border border-violet-200 bg-violet-100/80 p-2 text-[11px] font-semibold leading-snug text-violet-950"><Percent aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /><span className="break-words">{text(receivedUsed ? "Used as % of received" : "Spending as % of income")}</span></span>
       </div>
     </div>
     <ol aria-label={`${comparison.title} by year`} className="ml-1 min-w-0 space-y-2 border-l-2 border-amber-200 pl-3">
@@ -201,8 +217,8 @@ function ComparisonCards({ comparison, heading, color }: { comparison: FinanceCo
             const Icon = kind === "income" ? ArrowDownLeft : ArrowUpRight;
             const tone = kind === "income" ? "border-emerald-200/70 bg-emerald-50/80 text-emerald-950" : "border-orange-200/70 bg-orange-50/80 text-orange-950";
             return <div key={kind} className={`min-w-0 rounded-lg border p-1.5 ${tone}`}>
-              <dt className="flex flex-wrap items-start gap-1 text-[11px] font-medium sm:sr-only"><Icon aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{text(labels[kind])}{comparison[kind]?.unit && ` · ${text(displayUnit(comparison[kind].unit, category))}`}</span></dt>
-              <dd className="mt-1 break-words text-sm font-bold leading-tight tabular-nums sm:mt-0">{text(formatFactValue(card[kind]?.display ?? "-", comparison[kind]?.unit ?? "", category))}{card[kind]?.change && <Change {...card[kind].change} />}</dd>
+              <dt className="flex flex-col items-start gap-1 text-[11px] font-semibold sm:sr-only"><span className="flex min-w-0 items-start gap-1"><Icon aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{text(labels[kind])}</span></span>{comparison[kind]?.unit && <span className="max-w-full break-words rounded-md bg-white/70 px-1.5 py-0.5 font-medium">{text(displayUnit(comparison[kind].unit, category, "₹ lakh"))}</span>}</dt>
+              <dd className="mt-1 break-words text-sm font-bold leading-tight tabular-nums sm:mt-0">{text(formatFactValue(card[kind]?.display ?? "-", comparison[kind]?.unit ?? "", category, "₹ lakh"))}{card[kind]?.change && <Change {...card[kind].change} />}</dd>
             </div>;
           })}
           <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 border-t border-amber-200/70 pt-1.5 sm:col-span-1 sm:block sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">

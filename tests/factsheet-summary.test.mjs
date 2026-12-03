@@ -230,6 +230,7 @@ test("year timelines retain each scheme, chronological periods, amounts, coverag
   const comparisons = buildSections([table])[0].comparisons;
   const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
   assert.match(html, /aria-label="Annual comparisons"/);
+  assert.equal((html.match(/<header[^>]*style="background:color-mix\(in srgb, #c2410c 18%, #fffaf0\);border-color:color-mix\(in srgb, #c2410c 30%, #fffaf0\)"/g) ?? []).length, comparisons.length);
   const lists = [...html.matchAll(/<ol aria-label="([^"]+) by year"[^>]*>([\s\S]*?)<\/ol>/g)];
   assert.deepEqual(lists.map((match) => match[1]), ["MGNREGA", "Housing"]);
   for (const [index, comparison] of comparisons.entries()) {
@@ -250,6 +251,7 @@ test("year timelines retain each scheme, chronological periods, amounts, coverag
   assert.deepEqual(table, before);
 
   const single = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [base], theme: { heading: "" } }));
+  assert.match(single, /<header[^>]*style="background:color-mix\(in srgb, #c2410c 18%, #fffaf0\);border-color:color-mix\(in srgb, #c2410c 30%, #fffaf0\)"/);
   assert.match(single, /<ol aria-label="Income by year"/);
   for (const period of base.cols) assert.ok(single.includes(`>${period}</h4>`));
   assert.match(single, />0<\/p>/);
@@ -380,7 +382,7 @@ test("row-based grants prefer expenditure totals and otherwise sum complete spen
   assert.doesNotMatch(html, />Other \([iv]+\)<\/li>|Balance|subtotal/);
 });
 
-test("factsheet displays use crore for money without changing source values, counts or percentages", () => {
+test("default money formatting stays in crore while timelines use lakh without changing source values", () => {
   for (const [value, unit] of [["1,25,00,000", "₹"], ["12,500", "₹ thousand"], ["125", "₹ lakh"], ["1.25", "₹ Cr."]]) {
     assert.equal(formatFactValue(`${value} [2/3]`, unit), "1.25 [2/3]");
   }
@@ -393,19 +395,52 @@ test("factsheet displays use crore for money without changing source values, cou
   assert.equal(formatFactValue("125", "%"), "125%");
   const table = { ...base, unit: "₹", rows: ["Grand total", ["People", "Number"], ["Share", "%"]], data: [["12500000", "-", "-"], ["125", "-", "-"], ["25", "-", "-"]] };
   const original = structuredClone(table);
-  for (const html of [
-    renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } })),
-    renderToStaticMarkup(createElement(FactTable, { t: table, theme: { heading: "" } })),
-  ]) {
-    assert.match(html, /₹ Cr\./);
-    assert.match(html, />1\.25</);
-    assert.doesNotMatch(html, /12500000|₹ lakh|₹ thousand|indicators reported/);
-  }
+  const summaryHtml = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(summaryHtml, /₹ lakh/);
+  assert.match(summaryHtml, />125</);
+  assert.doesNotMatch(summaryHtml, /12500000|₹ Cr\.|₹ thousand/);
+  const formHtml = renderToStaticMarkup(createElement(FactTable, { t: table, theme: { heading: "" } }));
+  assert.match(formHtml, /₹ Cr\./);
+  assert.match(formHtml, />1\.25</);
+  assert.doesNotMatch(formHtml, /12500000|₹ lakh|₹ thousand|indicators reported/);
   const xml = factsheetWorkbook([table]);
   assert.match(xml, /<Data ss:Type="Number">1.25<\/Data>/);
   assert.match(xml, /<Data ss:Type="Number">125<\/Data>/);
   assert.match(xml, /<Data ss:Type="Number">25<\/Data>/);
   assert.deepEqual(table, original);
+});
+
+test("all monetary timelines convert source units to lakh while preserving calculations and missing states", () => {
+  for (const [value, unit] of [["1,25,00,000", "₹"], ["12,500", "₹ thousand"], ["125", "₹ lakh"], ["1.25", "₹ Cr."]]) {
+    const income = { ...base, unit, data: [[`${value} [2/2]`, "0", "Not reported [1/2]"]] };
+    const spending = { ...base, id: "gram-panchayat-form-4", cat: "Expenditure & Utilisation", title: "Expenditure", unit: "₹", data: [["6250000 [2/2]", "0", "-"]] };
+    const before = structuredClone([income, spending]);
+    const single = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [income], theme: { heading: "" } }));
+    const comparison = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [income, spending], theme: { heading: "" } }));
+    for (const html of [single, comparison]) {
+      assert.match(html, /₹ lakh/);
+      assert.match(html, />125 \[2\/2\]</);
+      assert.match(html, />0</);
+      assert.match(html, /Not reported \[1\/2\]/);
+      assert.doesNotMatch(html, /₹ Cr\.|₹ thousand|NaN|Infinity/);
+      assert.match(html, /lucide-calendar-days/);
+    }
+    assert.match(comparison, />62\.5 \[2\/2\]</);
+    assert.match(comparison, />50\.0%</);
+    for (const tone of ["bg-emerald-100/80", "bg-orange-100/80", "bg-violet-100/80"]) assert.ok(comparison.includes(tone));
+    assert.equal(buildSections([income, spending])[0].comparisons[0].cards[0].percentage, 50);
+    assert.deepEqual([income, spending], before);
+  }
+  assert.equal(formatFactValue("-1250000", "₹", undefined, "₹ lakh"), "-12.5");
+  assert.equal(formatFactValue("1234567.89", "₹", undefined, "₹ lakh"), "12.35");
+  assert.equal(formatFactValue("Not reported [1/2]", "₹", undefined, "₹ lakh"), "Not reported [1/2]");
+  assert.equal(formatFactValue("123", "Number", undefined, "₹ lakh"), "123");
+  assert.equal(formatFactValue("12.5", "%", undefined, "₹ lakh"), "12.5%");
+  const count = { ...base, unit: "Number", data: [["123", "0", "-"]] };
+  const countHtml = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [count], theme: { heading: "" } }));
+  assert.match(countHtml, />123<\/p>/);
+  assert.match(countHtml, /Number/);
+  assert.doesNotMatch(countHtml, /₹ lakh/);
 });
 
 test("mixed-unit yearly salary uses crore on factsheets and exports without rescaling staff counts", () => {
@@ -809,10 +844,29 @@ test("population shares use positive reported totals and matching complete cover
   assert.equal(periodCard.population.maleShare, 20);
   assert.equal(periodCard.population.femaleShare, undefined);
   const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
-  assert.match(html, />0\.0% of total<\/span><\/dd>/);
-  assert.match(html, />20\.0% of total<\/span><\/dd>/);
+  assert.match(html, />0% of total<\/span><\/dd>/);
+  assert.match(html, />20% of total<\/span><\/dd>/);
   assert.match(html, /Share unavailable/);
   assert.doesNotMatch(html, /NaN|Infinity/);
+  const fractional = { ...table, rows: [table.rows[0]], data: [["1", "2", "3"]] };
+  const fractionalHtml = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [fractional], theme: { heading: "" } }));
+  assert.match(fractionalHtml, />33% of total<\/span><\/dd>/);
+  assert.match(fractionalHtml, />67% of total<\/span><\/dd>/);
+  assert.doesNotMatch(fractionalHtml, /\d+\.\d+% of total/);
+  assert.ok(Math.abs(buildSections([fractional])[0].groups[0].cards[0].population.maleShare - 100 / 3) < 1e-10);
+});
+
+test("XLS preview tables keep a single title and status without repeating source headings", () => {
+  const table = { ...base, title: "Income and funds received", src: "Source form heading", sourceLabel: "Source form badge", note: "Coverage warning" };
+  const render = (t, preview) => renderToStaticMarkup(createElement(FactTable, { t, preview, theme: { heading: "", card: "from-sky-100 to-white" } }));
+  for (const t of [table, { ...table, sourceLabel: undefined }]) {
+    const html = render(t, true);
+    assert.equal((html.match(/<h3\b[^>]*>Income and funds received<\/h3>/g) ?? []).length, 1);
+    assert.doesNotMatch(html, /Source form heading|Source form badge/);
+    for (const label of ["Department indicators", "Grand total", "2024-25", "Not reported", "Coverage warning", "₹ Cr."]) assert.ok(html.includes(label), label);
+  }
+  assert.match(render(table, false), /Source form badge/);
+  assert.match(render({ ...table, sourceLabel: undefined }, false), /Source form heading/);
 });
 
 test("numeric snapshot subgroups share a compact grid without losing headings or individual counts", async () => {
