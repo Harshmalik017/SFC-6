@@ -19,7 +19,6 @@ const { factsheetSections } = loadTs("src/features/factsheets/components/section
 const { FactTable } = loadTs("src/features/factsheets/components/fact-table.tsx");
 const { formatFactValue } = loadTs("src/features/factsheets/model.ts");
 const { categoryHeading, categoryTitle } = loadTs("src/features/factsheets/headings.ts");
-const { coverageSubsections } = loadTs("src/features/factsheets/templates.ts");
 const schemas = JSON.parse(fs.readFileSync(path.join(root, "src/features/factsheets/form-schemas.json"), "utf8"));
 const fonts = {
   regular: fs.readFileSync(path.join(root, "public/fonts/Hind-Regular.ttf")).toString("base64"),
@@ -321,13 +320,10 @@ test("source form headings remain bilingual and deduplicated after curation and 
   const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: finance, theme: { heading: "" } }));
   for (const table of finance) assert.ok(html.includes(table.formHeading.hi));
   const { FactsheetFormatsBrowser } = loadTs("src/features/factsheets/components/factsheet-formats-browser.tsx");
-  const subsections = coverageSubsections();
-  const reports = renderToStaticMarkup(createElement(FactsheetFormatsBrowser, { subsections }));
+  const reports = renderToStaticMarkup(createElement(FactsheetFormatsBrowser));
   const { en, hi } = categoryTitle("Government Schemes");
   assert.ok(reports.includes(en) && reports.includes(hi));
-  assert.ok(subsections["Government Schemes"].length > 0);
-  for (const { en: title } of subsections["Government Schemes"]) assert.ok(reports.includes(title));
-  assert.equal(new Set(subsections["Government Schemes"].map(({ en: title }) => title)).size, subsections["Government Schemes"].length);
+  assert.ok(!reports.includes("Funds from government schemes"));
 });
 
 test("Other items become one total per source group without mixing units, sections or incomplete cohorts", () => {

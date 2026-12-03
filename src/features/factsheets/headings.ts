@@ -26,14 +26,14 @@ export function categoryTitle(category: string) {
 }
 
 // Source-form headings of a category, one entry per distinct form title.
-export function categorySubsections(category: string, tables: Pick<Tbl, "cat" | "formHeading">[], dedupeBy: "both" | "en" = "both"): FormHeading[] {
+export function categorySubsections(category: string, tables: Pick<Tbl, "cat" | "formHeading">[]): FormHeading[] {
   const categories = category === "Income & Spending" ? ["Revenue & Receipts", "Expenditure & Utilisation"] : [category];
   const seen = new Set<string>();
   const result: FormHeading[] = [];
   for (const table of tables) {
     const heading = table.formHeading;
     if (!categories.includes(table.cat) || !(heading?.en || heading?.hi)) continue;
-    const key = dedupeBy === "en" && heading.en ? heading.en : `${heading.en}|${heading.hi}`;
+    const key = `${heading.en}|${heading.hi}`;
     if (seen.has(key)) continue;
     seen.add(key);
     result.push({ en: heading.en, hi: heading.hi });

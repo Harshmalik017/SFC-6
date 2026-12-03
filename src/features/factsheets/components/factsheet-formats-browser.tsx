@@ -10,7 +10,7 @@ import { FactsheetFormatDialog } from "./factsheet-format-dialog";
 import { getLevel, CATS, type Cat } from "../model";
 import { FACTSHEET_FORMATS } from "../formats";
 import { factsheetForms, formCategory } from "../indicators";
-import { categoryTitle, type FormHeading } from "../headings";
+import { categoryTitle } from "../headings";
 
 const coverageTypes: EntityId[] = ["gram-panchayat", "kshetra-panchayat", "jila-panchayat", "nagar-nikay"];
 const shownForms = coverageTypes.map((type) => new Set(factsheetForms(type)));
@@ -30,21 +30,18 @@ function CoverageCell({ forms, shown }: { forms: number[]; shown: Set<number> })
   return <>{forms.length === 1 ? "Form " : "Forms "}{forms.map((formNo, index) => <span key={formNo}>{index > 0 && ", "}{shown.has(formNo) ? formNo : <span className="font-semibold text-red-600" title="Not shown in this factsheet">{formNo}</span>}</span>)}</>;
 }
 
-function CategoryCell({ category, subsections = [] }: { category: string; subsections?: FormHeading[] }) {
+function CategoryCell({ category }: { category: string }) {
   const { en, hi } = categoryTitle(category);
   return <>
     <span className="block text-base font-bold leading-snug text-amber-950">{en}</span>
     {hi && <span lang="hi" className="block text-sm font-medium text-amber-900/80">{hi}</span>}
-    {subsections.length > 0 && <ul className="mt-2 space-y-0.5 text-xs font-normal leading-snug text-slate-600">
-      {subsections.map(({ en: title, hi: titleHi }) => <li key={`${title}|${titleHi}`} className="flex gap-1.5"><span aria-hidden="true">•</span><span className="min-w-0 break-words">{title ?? titleHi}</span></li>)}
-    </ul>}
   </>;
 }
 
 const categoryFormat: Record<EntityId, string> = { "gram-panchayat": "gram-panchayat-rural", "kshetra-panchayat": "block-rural", "jila-panchayat": "district-rural", "nagar-nikay": "nagar-nikay-urban" };
 
 
-export function FactsheetFormatsBrowser({ subsections = {} }: { subsections?: Record<string, FormHeading[]> }) {
+export function FactsheetFormatsBrowser() {
   const [formatId, setFormatId] = useState<string>();
   const selectedFormat = FACTSHEET_FORMATS.find(({ id }) => id === formatId);
   const rows: { title: string; type: EntityId; formats: string[] }[] = [
@@ -64,7 +61,7 @@ export function FactsheetFormatsBrowser({ subsections = {} }: { subsections?: Re
       })}</ul>
     </CardContent></Card>
     <section aria-labelledby="forms-cover-title"><h2 id="forms-cover-title" className="mb-4 flex items-center gap-2 text-xl font-bold"><Table2 className="h-5 w-5" aria-hidden="true" />What the forms cover</h2>
-      <div tabIndex={0} role="region" aria-label="Form coverage, scroll horizontally if needed" className="overflow-x-auto rounded-2xl border border-slate-300 bg-white focus-visible:ring-2 focus-visible:ring-orange-500"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr>{["Categories / श्रेणियां", "Gram", "Kshetra", "Zila", "Nagar"].map((label, index) => <th scope="col" key={label} className={`px-4 py-3 text-white ${["bg-blue-900", "bg-green-700", "bg-orange-700", "bg-sky-700", "bg-purple-700"][index]}`}>{label}</th>)}</tr></thead><tbody>{coverageAreas.map(({ category, forms }) => <tr key={category} className="border-b border-slate-300"><th scope="row" className="min-w-64 max-w-md px-4 py-3 align-top font-normal"><CategoryCell category={category} subsections={subsections[category]} /></th>{forms.map((cell, index) => <td key={index} className="px-4 py-3 align-top"><CoverageCell forms={cell} shown={shownForms[index]} /></td>)}</tr>)}</tbody></table></div>
+      <div tabIndex={0} role="region" aria-label="Form coverage, scroll horizontally if needed" className="overflow-x-auto rounded-2xl border border-slate-300 bg-white focus-visible:ring-2 focus-visible:ring-orange-500"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr>{["Categories / श्रेणियां", "Gram", "Kshetra", "Zila", "Nagar"].map((label, index) => <th scope="col" key={label} className={`px-4 py-3 text-white ${["bg-blue-900", "bg-green-700", "bg-orange-700", "bg-sky-700", "bg-purple-700"][index]}`}>{label}</th>)}</tr></thead><tbody>{coverageAreas.map(({ category, forms }) => <tr key={category} className="border-b border-slate-300"><th scope="row" className="min-w-64 max-w-md px-4 py-3 align-top font-normal"><CategoryCell category={category} /></th>{forms.map((cell, index) => <td key={index} className="px-4 py-3 align-top"><CoverageCell forms={cell} shown={shownForms[index]} /></td>)}</tr>)}</tbody></table></div>
       <p className="mt-2 text-xs text-slate-600"><span className="font-semibold text-red-600">Red</span> form numbers are not shown as indicators in that factsheet.</p>
     </section>
     {selectedFormat && <FactsheetFormatDialog key={selectedFormat.id} format={selectedFormat} onClose={() => setFormatId(undefined)} />}
