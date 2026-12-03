@@ -31,11 +31,11 @@ function capturePdf(options) {
 }
 
 test("full factsheet PDF retains values, calculations and portrait pagination without UI controls", () => {
-  const level = getLevel("state");
-  const tables = [...resolve(level, "rural").tables, {
-    id: "profile", title: "Profile", cat: "Demography & Profile", src: "", unit: "Number", cols: ["2024-25"],
+  const level = getLevel("gram-panchayat");
+  const tables = Array.from({ length: 40 }, (_, index) => ({
+    id: `profile-${index}`, title: `Profile ${index}`, cat: "Demography & Profile", src: "", unit: "Number", cols: ["2024-25"],
     rows: ["Total population (persons)", ["Female share (%)", "%", "Female population", "Total population"]],
-  }];
+  }));
   const { doc, drawn } = capturePdf({
     title: "Lucknow", levelLabel: level.label, levelSlug: level.slug, view: "rural", tables,
     counts: { "Total population (persons)": "0", "__data-status": "Data loaded", "__data-note": "private screen note" },
@@ -172,15 +172,6 @@ test("unavailable-data format export contains forms but never the website API er
     assert.doesNotMatch(strings, /Not loaded|SFC Prapatra API \/|API token|No demo data|Retry department API|Format only|Awaiting/);
 });
 
-test("State finance never substitutes matching location-master body counts", () => {
-    const level = getLevel("state");
-    const tables = resolve(level, "urban").tables.filter((table) => table.cat !== "Demography & Profile");
-    const { drawn } = capturePdf({ title: "Uttar Pradesh", levelLabel: level.label, levelSlug: level.slug, view: "urban", tables, counts: { "Nagar Nigam": "987654321" } });
-    const strings = drawn.map((item) => item.text).join("\n");
-    assert.doesNotMatch(strings, /987654321/);
-    assert.ok(drawn.some((item) => item.text === "-"));
-});
-
 test("Hindi PDF text uses shaped glyph outlines and matching widths, with a searchable text layer", () => {
     const doc = new jsPDF();
     doc.addFileToVFS("Hind-Regular.ttf", fonts.regular);
@@ -206,9 +197,9 @@ test("Hindi PDF text uses shaped glyph outlines and matching widths, with a sear
     assert.ok(wrapped.every((line) => doc.getTextWidth(line) <= 20));
 });
 
-test("seven downloadable formats retain live table definitions without sample data", async () => {
+test("six downloadable formats retain live table definitions without sample data", async () => {
     assert.deepEqual(FACTSHEET_FORMATS.map(({ id }) => id), [
-      "state-rural", "state-urban", "district-rural", "district-urban",
+      "district-rural", "district-urban",
       "block-rural", "gram-panchayat-rural", "nagar-nikay-urban",
     ]);
     for (const format of FACTSHEET_FORMATS) {

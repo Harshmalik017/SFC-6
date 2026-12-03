@@ -22,7 +22,6 @@ Preserve row context, ordered/grouped columns, source units, notes/totals/checks
 - `/api/prapatra/[entityType]`: validated single-page proxy.
 - `/api/locations?type=...&district=...&cursor=...`: one Form 1 page; district required except ZP district discovery; NN-only nikayType is forwarded when selected.
 - `/api/factsheet?path=...&view=rural|urban`: selected body/district transformation; no global discovery.
-- `/api/factsheet/state?view=rural|urban`: explicit on-demand reported-submission finance aggregation, not called on initial homepage load. Scans required forms only, with a 60-page/90-second budget and paced requests. One shared scan at a time; credential-scoped bounded result caching. Incomplete scans return errors, not partial totals. This is the sole intentional statewide-pagination exception; it does not bypass the district/entity guard in the existing complete-pagination helper.
 - `/api/forms/[entityType]?forms=N`: value-free fields from one returned submission of one form. This is not a guaranteed universal blank schema.
 - `/api/formats/[formatId]`: one retained value-free presentation layout. This is not a department schema endpoint.
 

@@ -1,8 +1,8 @@
 # Factsheet formats
 Shown on `/reports`; the standalone `/formats` redirect route has been removed.
 
-Seven variants: State Rural/Urban, District Rural/Urban, Block, GP and individual NN.
-All seven previews combine income and spending into one category, with yearly amount/percentage cards. District and State reporting scopes remain separate; missing values and incompatible reporting coverage never produce a fabricated percentage. The existing chart-based PDF layout is unchanged.
+Six variants: District Rural/Urban, Block, GP and individual NN.
+All six previews combine income and spending into one category, with yearly amount/percentage cards. District reporting scopes remain separate; missing values and incompatible reporting coverage never produce a fabricated percentage. The existing chart-based PDF layout is unchanged.
 Where Finance Commission grants exist, SFC and CFC have separate yearly received/used/percentage cards. Item-wise Other entries are summarized as an Others total throughout factsheet previews, without combining different source sections or units.
 Government schemes have separate yearly received/used/percentage cards per scheme, rather than one combined category total. Received-only urban forms do not invent Used figures.
 Grants include compact Received sources / Used heads pills. Category reporting counters and source-form dialog schema/selected-indicator notices are hidden. Monetary values use ₹ lakh for Government schemes and ₹ Cr. elsewhere, with at most two decimal places throughout previews and exports; calculations retain unrounded source units.

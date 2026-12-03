@@ -32,7 +32,7 @@ Open http://localhost:3000. Restart an existing development server after install
 - Rural/Urban explorer, district map and location factsheets.
 - Exact API-ID body routes plus retained district/legacy route entry points.
 - Reports: filtered, paginated API forms, Hindi/English labels, quality checks and CSV/Excel-compatible/JSON exports.
-- Seven factsheet formats and themed A4 portrait PDFs with embedded Hind fonts and correct Hindi shaping/searchable text.
+- Six factsheet formats and themed A4 portrait PDFs with embedded Hind fonts and correct Hindi shaping/searchable text.
 - Factsheet category filters do not restrict the full factsheet PDF.
 
 Reported values and navigable identities come from the API, not local location/report snapshots. Initial factsheet content is server-rendered; selection, child browsing, filters, dialogs, retry and downloads are client interactions. Directory/report pages use explicit cursor pagination. Only complete selected-district pagination is used for district aggregates.

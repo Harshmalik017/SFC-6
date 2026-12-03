@@ -21,7 +21,6 @@ export function coverageHeadings() {
 export async function loadLevel(slug: string, view: View): Promise<Level> {
   const level = getLevel(slug);
   if (!level) throw new Error(`Unknown factsheet level: ${slug}`);
-  if (level.slug === "state") return level;
   const key = level.slug === "district" ? view === "urban" ? "district-urban" : "jila-panchayat"
     : level.slug === "block" ? "kshetra-panchayat" : level.slug;
   let tables: Tbl[];

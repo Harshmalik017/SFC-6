@@ -1,6 +1,5 @@
 import { isEntityId, type EntityId } from "@/lib/domain/entity-domain";
 import { NIKAY_TYPES, type PrapatraEntity, type PrapatraResponse } from "@/lib/api/prapatra-types";
-import type { Counts } from "@/lib/domain/numbers";
 import { PrapatraApiError } from "@/lib/api/errors";
 
 export type ApiLocation = { entity: PrapatraEntity; path: string; parentEntityId?: string };
@@ -64,24 +63,4 @@ export function resolveApiLocation(index: ApiLocationIndex, path: string) {
     (type === "jila-panchayat" || locationSlug(entity.name) === locationSlug(parts.at(-1) ?? "")));
   if (type !== "gram-panchayat" && matches.length === 1) return { kind: "entity" as const, location: matches[0] };
   return { kind: "unavailable" as const, message: "This location could not be identified from the link. Find it again using the location explorer." };
-}
-
-export function apiLocationCounts(index: ApiLocationIndex, district?: string): Counts {
-  const locations = index.locations.filter(({ entity }) => !district || entity.district === district);
-  const count = (type: EntityId) => {
-    const page = index.pages[type];
-    return !page || page.nextCursor ? "-" : locations.filter(({ entity }) => entity.entityType === type).length.toLocaleString("en-IN");
-  };
-  const nn = count("nagar-nikay");
-  return {
-    "__data-status": "Available department records",
-    "__data-note": index.warnings[0],
-    Districts: index.pages["jila-panchayat"] && !index.pages["jila-panchayat"]?.nextCursor ? index.districts.length.toLocaleString("en-IN") : "-",
-    "Zila Panchayats": count("jila-panchayat"),
-    "Kshetra Panchayats (blocks)": count("kshetra-panchayat"),
-    "Gram Panchayats": count("gram-panchayat"),
-    "Nagar Nikay (number)": nn,
-    "Not yet classified": nn === "-" ? "-" : String(locations.filter(({ entity }) => entity.entityType === "nagar-nikay" && !entity.nikayType).length),
-    ...Object.fromEntries(NIKAY_TYPES.map((type) => [nikayLabel(type), nn === "-" ? "-" : String(locations.filter(({ entity }) => entity.nikayType === type).length)])),
-  };
 }

@@ -285,22 +285,6 @@ function financialRows(type: EntityId, forms: PrapatraForm[]) {
   ];
 }
 
-export function financialComponents(type: EntityId, bodies: PrapatraEntityData[]) {
-  const totals = new Map<string, { numerator: number; denominator: number; count: number }>();
-  for (const body of bodies) for (const row of financialRows(type, body.forms)) {
-    const keys = [...new Set([...headerColumns(row.source.form, "en"), ...headerColumns(row.total.form, "en")].map((column) => column.key))];
-    for (const key of keys) {
-      const numerator = monetaryValue(row.source.form, row.source.item, key);
-      const denominator = monetaryValue(row.total.form, row.total.item, key);
-      if (numerator === undefined || denominator === undefined || denominator < 0) continue;
-      const id = `${row.name}::${key}`;
-      const previous = totals.get(id) ?? { numerator: 0, denominator: 0, count: 0 };
-      totals.set(id, { numerator: previous.numerator + numerator, denominator: previous.denominator + denominator, count: previous.count + 1 });
-    }
-  }
-  return totals;
-}
-
 export function calculatedTables(type: EntityId, forms: PrapatraForm[]): Tbl[] {
   const financial = financialRows(type, forms);
   const tables: Tbl[] = [];

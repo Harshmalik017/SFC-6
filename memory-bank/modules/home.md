@@ -1,7 +1,7 @@
 # Home
 Route `/`, with `?view=rural|urban`.
 
-The server StateFactsheet loads one bounded ZP Form 1 directory page. State financial values remain blank without a supported summary API; submission coverage is not a certified census.
+The home page server-loads one bounded ZP Form 1 directory page for the location explorer and map. There is no State factsheet or State financial summary on Home.
 
 DashboardExplorer owns the client picker/map. Dependent location pages load only after selection; there is no global provider or hydration refetch of initial data.
 

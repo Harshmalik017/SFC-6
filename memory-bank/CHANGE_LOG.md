@@ -1,5 +1,8 @@
 # Change log
 
+## State factsheet removal
+- Removed the State factsheet from Home and Reports: State summary loader/service/API route, State level and roll-up tables, State formats and location-count helper.
+
 ## Factsheet cleanup and loading
 - Removed verified-unused scope helpers, types, exports, KPI/check metadata, superseded template generators and unreachable factsheet presentation options.
 - Centralized comparison years while retaining documented APIs, compatibility routes, blank layouts, calculations, fonts and PDF rendering.

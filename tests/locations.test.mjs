@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadTs } from "./helpers/load-ts.mjs";
 
-const { buildApiLocationIndex, resolveApiLocation, apiEntityPath, apiIdentity, apiLocationCounts } = loadTs("src/features/locations/api-locations.ts");
+const { buildApiLocationIndex, resolveApiLocation, apiEntityPath, apiIdentity } = loadTs("src/features/locations/api-locations.ts");
 const { loadApiLocations } = loadTs("src/features/locations/server.ts");
 const page = (type, entities, nextCursor = null) => ({
   entityType: type, data: entities.map((entity) => ({ entity: { entityType: type, ...entity }, forms: [] })),
@@ -17,13 +17,6 @@ test("API identities round-trip without local codes and missing parents stay mis
   assert.equal(resolveApiLocation(index, path).location.entity.name, gp.name);
   assert.equal(index.locations[0].parentEntityId, undefined);
   assert.equal(resolveApiLocation(index, "/gp/bareilly/guessed/aaspur").kind, "unavailable");
-});
-
-test("unloaded or cursor-limited location counts never become zero or complete totals", () => {
-  const index = buildApiLocationIndex([page("gram-panchayat", [gp], "next")]);
-  assert.equal(apiLocationCounts(index)["Gram Panchayats"], "-");
-  assert.equal(apiLocationCounts(index)["Nagar Nigam"], "-");
-  assert.equal(apiLocationCounts(buildApiLocationIndex([page("gram-panchayat", [gp])]))["Gram Panchayats"], "1");
 });
 
 test("duplicate IDs are rejected and same-name bodies remain separately addressable", () => {
