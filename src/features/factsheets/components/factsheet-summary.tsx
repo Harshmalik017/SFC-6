@@ -3,7 +3,8 @@ import { formatFactValue, type Tbl, type Theme } from "../model";
 import { buildSections, type Answer, type AnswerTable, type CardGroup, type CardModel, type FinanceComparison, type YearTable } from "../summary-model";
 import type { Counts } from "@/lib/domain/numbers";
 import { CATEGORY_ICONS } from "./category-meta";
-import { categoryHeading } from "../headings";
+import { categorySubsections, categoryTitle } from "../headings";
+import { SectionHeading } from "./section-heading";
 import { DEFAULT_COLORS, Ring } from "./factsheet-visuals";
 import { FormViewButton } from "./form-view-button";
 import { formRefs } from "../form-refs";
@@ -159,16 +160,21 @@ export function FactsheetSummary({ tables, counts = {}, theme, category, title =
       const Icon = CATEGORY_ICONS[section.category];
       const color = colors[index % colors.length];
       const sourceTables = tables.filter((table) => section.categories.includes(table.cat));
-      const heading = categoryHeading(section.category, sourceTables);
+      const { en, hi } = categoryTitle(section.category);
+      const label = [en, hi].filter(Boolean).join(" / ");
       const empty = !section.groups.length && !section.answerTables.length && !section.yearTables.length && !section.comparisons.length;
       return <section key={section.category} aria-labelledby={`sec-${index}`} className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-200 pb-2">
-          <h2 id={`sec-${index}`} className="flex min-w-0 items-center gap-2 text-lg font-semibold text-amber-950"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><Icon aria-hidden="true" className="h-4 w-4" /></span><span className="min-w-0 break-words">{heading}</span></h2>
-          <div className="ml-auto flex flex-wrap gap-2">
-            <FormViewButton title={heading} refs={formRefs(sourceTables)} />
-            {(section.comparisons.length > 0 || section.yearTables.some((table) => table.totalOnly)) && <XlsDownloadButton tables={sourceTables} counts={counts} title={title} label={heading} />}
-          </div>
-        </div>
+        <SectionHeading
+          id={`sec-${index}`}
+          en={en}
+          hi={hi}
+          subsections={categorySubsections(section.category, sourceTables)}
+          icon={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><Icon aria-hidden="true" className="h-5 w-5" /></span>}
+          actions={<>
+            <FormViewButton title={label} refs={formRefs(sourceTables)} />
+            {(section.comparisons.length > 0 || section.yearTables.some((table) => table.totalOnly)) && <XlsDownloadButton tables={sourceTables} counts={counts} title={title} label={label} />}
+          </>}
+        />
         {section.comparisons.map((comparison) => <ComparisonCards key={comparison.id} comparison={comparison} heading={theme.heading} color={color} />)}
         {section.groups.map((group, position) => <CardSet key={group.id} group={group} colors={colors} heading={theme.heading} offset={index + position} />)}
         {section.yearTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.yearTables.map((table) => table.totalOnly ? <TotalYearCards key={table.id} table={table} heading={theme.heading} color={color} /> : <YearTableView key={table.id} table={table} heading={theme.heading} />)}</div>}

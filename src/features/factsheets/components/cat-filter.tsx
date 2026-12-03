@@ -8,12 +8,13 @@ import type { Tbl } from "../model";
 import type { Counts } from "@/lib/domain/numbers";
 import { FactsheetSummary } from "./factsheet-summary";
 import { CATEGORY_ICONS, CATEGORY_LABELS } from "./category-meta";
-import { categoryHeading } from "../headings";
+import { categoryTitle } from "../headings";
+import { SectionHeading } from "./section-heading";
 const CI: Record<string, typeof Layers> = CATEGORY_ICONS;
 const categoryLabels: Record<string, string> = CATEGORY_LABELS;
 export function CatFilter({ sections, theme, actions, tables, counts, title }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme; actions?: React.ReactNode; tables?: Tbl[]; counts?: Counts; title?: string }) {
   const [sel, setSel] = useState("All");
-  const options = [{ slug: "All", name: "All sections" }, ...sections.map((section) => ({ slug: section.cat, name: tables ? categoryHeading(section.cat, tables) : categoryLabels[section.cat] ?? section.cat }))];
+  const options = [{ slug: "All", name: "All sections" }, ...sections.map((section) => ({ slug: section.cat, name: categoryLabels[section.cat] ?? section.cat }))];
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -25,8 +26,8 @@ export function CatFilter({ sections, theme, actions, tables, counts, title }: {
       </div>
       {tables && <FactsheetSummary tables={tables} counts={counts} theme={theme} category={sel} title={title} />}
       {!tables && <div className="min-w-0 rounded-2xl border border-amber-200 bg-white/40 p-3 sm:p-5">
-      <h2 className="text-base font-semibold text-amber-950">Indicator values and reporting years</h2>
-      <div className="mt-4 space-y-5">{sections.filter((s) => sel === "All" || s.cat === sel).map((s) => { const I = CI[s.cat] ?? Layers; return <section key={s.cat} className="space-y-4"><h2 className="flex items-center gap-2 border-b pb-2 text-lg font-semibold text-amber-950"><I className={cn("h-5 w-5 shrink-0", theme.heading)} />{categoryLabels[s.cat] ?? s.cat}</h2>{s.node}</section>; })}</div>
+      <h2 className="text-lg font-bold tracking-tight text-amber-950">Indicator values and reporting years</h2>
+      <div className="mt-4 space-y-5">{sections.filter((s) => sel === "All" || s.cat === sel).map((s) => { const I = CI[s.cat] ?? Layers; const { en, hi } = categoryTitle(s.cat); return <section key={s.cat} className="space-y-4"><SectionHeading en={en} hi={hi} icon={<I aria-hidden="true" className={cn("h-6 w-6 shrink-0", theme.heading)} />} />{s.node}</section>; })}</div>
       </div>}
     </div>
   );

@@ -1,7 +1,17 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+// Hind covers Latin and Devanagari, so English and Hindi headings share one typeface.
+const hind = localFont({
+  src: [
+    { path: "../../public/fonts/Hind-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../../public/fonts/Hind-Bold.ttf", weight: "700", style: "normal" },
+  ],
+  variable: "--font-hind",
+  display: "swap",
+});
 export const metadata: Metadata = {
   metadataBase: new URL("https://sfcsixth.vercel.app/"),
   title: "SFC Dashboard — Sixth State Finance Commission, UP",
@@ -15,5 +25,5 @@ export const metadata: Metadata = {
   },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (<html lang="en"><body className="min-h-screen font-sans antialiased"><a href="#main-content" className="sr-only fixed left-4 top-4 z-[100] rounded-xl bg-white p-3 text-amber-950 focus:not-sr-only">Skip to content</a><Header /><main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8">{children}</main><Footer /></body></html>);
+  return (<html lang="en" className={hind.variable}><body className="min-h-screen font-sans antialiased"><a href="#main-content" className="sr-only fixed left-4 top-4 z-[100] rounded-xl bg-white p-3 text-amber-950 focus:not-sr-only">Skip to content</a><Header /><main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8">{children}</main><Footer /></body></html>);
 }

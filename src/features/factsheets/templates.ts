@@ -3,18 +3,19 @@ import { CATS, getLevel, resolve, type Level, type Tbl, type View } from "./mode
 import type { FactsheetFormat } from "./formats";
 import { districtTemplates, factsheetTemplates, formCategory } from "./indicators";
 import { ENTITY_IDS } from "@/lib/domain/entity-domain";
-import { categoryHeading } from "./headings";
+import { categorySubsections } from "./headings";
 import schemas from "./form-schemas.json";
 import type { PrapatraForm } from "@/lib/api/prapatra-types";
 
 const formsOf = (id: string) => (schemas as unknown as { id: string; forms: PrapatraForm[] }[]).find((entry) => entry.id === id)?.forms ?? [];
 
-export function coverageHeadings() {
+export function coverageSubsections() {
   const forms = ENTITY_IDS.flatMap((id) => formsOf(id).flatMap((form) => {
     const formHeading = { en: form.title, hi: form.titleHi };
     return [{ cat: formCategory(id, form.formNo), formHeading }, ...(form.formNo === 1 ? [{ cat: "Audit & Governance" as const, formHeading }] : [])];
   }));
-  return Object.fromEntries(CATS.map((category) => [category, categoryHeading(category, forms)]));
+  // Gram, Kshetra, Zila and Nagar titles share English names, so one entry per English title keeps the list short.
+  return Object.fromEntries(CATS.map((category) => [category, categorySubsections(category, forms, "en")]));
 }
 
 // Blank layouts are generated from the bundled form schemas, so they always match the current factsheet rules.

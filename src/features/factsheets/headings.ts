@@ -17,6 +17,30 @@ export const CATEGORY_LABELS: Record<string, string> = {
   "Audit & Governance": "Audit and accountability / लेखा परीक्षा एवं उत्तरदायित्व",
 };
 
+export type FormHeading = { en?: string; hi?: string };
+
+// "English / हिन्दी" label -> separate parts, so each language can be styled on its own.
+export function categoryTitle(category: string) {
+  const [en, hi] = (CATEGORY_LABELS[category] ?? category).split(" / ");
+  return { en, hi };
+}
+
+// Source-form headings of a category, one entry per distinct form title.
+export function categorySubsections(category: string, tables: Pick<Tbl, "cat" | "formHeading">[], dedupeBy: "both" | "en" = "both"): FormHeading[] {
+  const categories = category === "Income & Spending" ? ["Revenue & Receipts", "Expenditure & Utilisation"] : [category];
+  const seen = new Set<string>();
+  const result: FormHeading[] = [];
+  for (const table of tables) {
+    const heading = table.formHeading;
+    if (!categories.includes(table.cat) || !(heading?.en || heading?.hi)) continue;
+    const key = dedupeBy === "en" && heading.en ? heading.en : `${heading.en}|${heading.hi}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ en: heading.en, hi: heading.hi });
+  }
+  return result;
+}
+
 export function categoryHeading(category: string, tables: Pick<Tbl, "cat" | "formHeading">[]) {
   const categories = category === "Income & Spending" ? ["Revenue & Receipts", "Expenditure & Utilisation"] : [category];
   const titles = [...new Set(tables.filter((table) => categories.includes(table.cat)).map((table) =>

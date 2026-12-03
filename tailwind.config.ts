@@ -3,6 +3,7 @@ const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      fontFamily: { sans: ["var(--font-hind)", "ui-sans-serif", "system-ui", "sans-serif"] },
       colors: {
         border: "hsl(var(--border))", background: "hsl(var(--background))", foreground: "hsl(var(--foreground))",
         primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))" },
