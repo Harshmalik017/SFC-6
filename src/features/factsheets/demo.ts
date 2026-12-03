@@ -284,8 +284,27 @@ function derivedPercentages(entries: Entry[]) {
   });
 }
 
+function urbanDemoSchemes(table: Tbl): Tbl {
+  if (table.id !== "nagar-nikay-form-6") return table;
+  const keys = table.columnKeys ?? table.cols;
+  const receivedOnly = keys.length > 0 && keys.every((key) => /^\d{4}-\d{2}$/.test(key));
+  let unnamed = 0;
+  return {
+    ...table,
+    rows: table.rows.map((row): Tbl["rows"][number] => {
+      if (!/^(?:none|not specified|कोई नहीं)?$/i.test(nr(row).l.trim())) return row;
+      const label = `Demo scheme ${++unnamed}`;
+      return typeof row === "string" ? label : [label, row[1], row[2], row[3]];
+    }),
+    ...(receivedOnly ? {
+      columnKeys: keys.flatMap((year) => [`${year}.received`, `${year}.used`]),
+      cols: keys.flatMap((year) => [`${year} / Received`, `${year} / Used (demo)`]),
+    } : {}),
+  };
+}
+
 export function demoTables(tables: Tbl[]): Tbl[] {
-  const entries: Entry[] = tables.map((table) => {
+  const entries: Entry[] = tables.map(urbanDemoSchemes).map((table) => {
     const keys = table.columnKeys ?? table.cols;
     const annual = keys.some((key) => ANNUAL.test(key));
     const rows = table.rows.map(nr);

@@ -1,11 +1,15 @@
 "use client";
+import { useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Tbl } from "../model";
+import { Dialog } from "@/components/ui/dialog";
+import type { Tbl, Theme } from "../model";
 import type { Counts } from "@/lib/domain/numbers";
 import { factsheetWorkbook } from "../xls";
+import { FactTable } from "./fact-table";
 
-export function XlsDownloadButton({ tables, counts, title, label }: { tables: Tbl[]; counts?: Counts; title: string; label: string }) {
+export function XlsDownloadButton({ tables, counts, title, label, theme }: { tables: Tbl[]; counts?: Counts; title: string; label: string; theme: Theme }) {
+  const [open, setOpen] = useState(false);
   const download = () => {
     const url = URL.createObjectURL(new Blob([factsheetWorkbook(tables, counts, title)], { type: "application/vnd.ms-excel;charset=utf-8" }));
     const anchor = document.createElement("a");
@@ -16,5 +20,10 @@ export function XlsDownloadButton({ tables, counts, title, label }: { tables: Tb
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  return <Button type="button" variant="outline" size="sm" className="shrink-0 text-xs" onClick={download}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />XLS</Button>;
+  return <>
+    <Button type="button" variant="outline" size="sm" className="shrink-0 text-xs" onClick={() => setOpen(true)}><FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />XLS</Button>
+    {open && <Dialog title={`${label} - Table view`} closeLabel="Close table view" onClose={() => setOpen(false)} headerActions={<Button type="button" variant="outline" onClick={download}><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />Download XLS</Button>}>
+      {tables.map((table) => <FactTable key={table.id} t={table} counts={counts} theme={theme} />)}
+    </Dialog>}
+  </>;
 }

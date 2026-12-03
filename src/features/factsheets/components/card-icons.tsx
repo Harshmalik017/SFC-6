@@ -1,7 +1,7 @@
 import {
-  Baby, Bath, BadgeIndianRupee, Building2, Droplets, Factory, GraduationCap, HeartPulse, Hospital, House, Landmark, Lightbulb,
+  Baby, Bath, BadgeIndianRupee, BriefcaseBusiness, Building2, Droplets, Factory, GraduationCap, Hammer, HeartPulse, Hospital, House, Landmark, Lightbulb,
   Map, PawPrint, Percent, Pill, RadioTower, Recycle, Route, Ruler, School, Stethoscope, Store, TreePine, User, UserCheck, UserRound,
-  Users, UsersRound, Wallet, Hash,
+  Users, UsersRound, Utensils, Wallet, Hash,
 } from "lucide-react";
 
 const ICONS = {
@@ -9,6 +9,7 @@ const ICONS = {
   health: HeartPulse, hospital: Hospital, house: House, landmark: Landmark, light: Lightbulb, map: Map, animal: PawPrint, percent: Percent,
   pill: Pill, tower: RadioTower, waste: Recycle, route: Route, ruler: Ruler, school: School, doctor: Stethoscope, store: Store, tree: TreePine,
   male: User, member: UserCheck, female: UserRound, people: Users, groups: UsersRound, wallet: Wallet, count: Hash,
+  work: Hammer, livelihood: BriefcaseBusiness, meal: Utensils,
 } as const;
 type IconKey = keyof typeof ICONS;
 
@@ -16,6 +17,10 @@ type IconKey = keyof typeof ICONS;
 const RULES: [RegExp, IconKey][] = [
   [/female|महिला|स्त्री/i, "female"],
   [/\bmale\b|पुरु?ष/i, "male"],
+  [/mgnrega|nrega|मनरेगा/i, "work"],
+  [/awas|housing|आवास/i, "house"],
+  [/livelihood|nrlm|आजीविका/i, "livelihood"],
+  [/mid.?day|meal|पोषण|भोजन/i, "meal"],
   [/medical college|nursing|चिकित्सा महाविद्यालय/i, "doctor"],
   [/hospital|अस्पताल/i, "hospital"],
   [/health cent|anm|चिकित्सा|स्वास्थ्य/i, "health"],

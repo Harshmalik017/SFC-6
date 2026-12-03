@@ -11,6 +11,7 @@ const { buildPresentation, observation, chartGeometry } = loadTs("src/features/f
 const { compactTables, calculatedTables, formTable } = loadTs("src/features/factsheets/indicators.ts");
 const { buildSections, parseAnswer } = loadTs("src/features/factsheets/summary-model.ts");
 const { FactsheetSummary } = loadTs("src/features/factsheets/components/factsheet-summary.tsx");
+const { CatFilter } = loadTs("src/features/factsheets/components/cat-filter.tsx");
 const { createSummaryPdf } = loadTs("src/features/factsheets/pdf/summary-pdf.ts");
 const { FACTSHEET_FORMATS } = loadTs("src/features/factsheets/formats.ts");
 const { factsheetWorkbook } = loadTs("src/features/factsheets/xls.ts");
@@ -19,6 +20,7 @@ const { factsheetSections } = loadTs("src/features/factsheets/components/section
 const { FactTable } = loadTs("src/features/factsheets/components/fact-table.tsx");
 const { formatFactValue } = loadTs("src/features/factsheets/model.ts");
 const { categoryHeading } = loadTs("src/features/factsheets/headings.ts");
+const { demoTables } = loadTs("src/features/factsheets/demo.ts");
 const schemas = JSON.parse(fs.readFileSync(path.join(root, "src/features/factsheets/form-schemas.json"), "utf8"));
 const fonts = {
   regular: fs.readFileSync(path.join(root, "public/fonts/Hind-Regular.ttf")).toString("base64"),
@@ -106,7 +108,7 @@ test("merged finance keeps body types separate and retains unmatched groups and 
   assert.match(buildSections([income("Nagar Nigam"), incompatible])[0].comparisons[0].cards[0].unavailableReason, /units/i);
 });
 
-test("finance cards show compact income and spending source pills once below the yearly cards", () => {
+test("finance source and head lists are retained once inside a closed heading disclosure", () => {
   const income = { ...base, rows: ["Grand total", "SFC funds", "Own-source revenue", "SFC funds"], data: [["100", "100", "100"], ["20", "20", "20"], ["80", "80", "80"], ["20", "20", "20"]] };
   const spending = { ...base, id: "gram-panchayat-form-4", cat: "Expenditure & Utilisation", rows: ["Grand total", "Roads", "Sanitation"], data: [["60", "60", "60"], ["40", "40", "40"], ["20", "20", "20"]] };
   const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [income, spending], theme: { heading: "" } }));
@@ -115,9 +117,35 @@ test("finance cards show compact income and spending source pills once below the
   for (const label of ["SFC funds", "Own-source revenue", "Roads", "Sanitation"]) {
     assert.equal(html.split(`>${label}</li>`).length - 1, 1, label);
   }
-  assert.ok(html.indexOf('aria-label="Income sources"') > html.lastIndexOf("</dl>"));
+  const disclosure = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/)?.[0];
+  assert.ok(disclosure);
+  assert.doesNotMatch(disclosure, /<details[^>]*\bopen[=>\s]/);
+  assert.match(disclosure, /Sources and heads for Yearly income and spending/);
+  for (const label of ["SFC funds", "Own-source revenue", "Roads", "Sanitation"]) {
+    assert.ok(disclosure.includes(`>${label}</li>`));
+    assert.ok(!html.replace(disclosure, "").includes(`>${label}</li>`));
+  }
   assert.match(html, /60\.0%/);
   assert.doesNotMatch(html, /Spending ÷ income|indicators included in|Income:|Spending:|Form 3/);
+});
+
+test("the main toolbar has one full-form action and categories support all, multiple, single and empty selection", () => {
+  const profile = { ...base, id: "gram-panchayat-form-1", title: "Profile", cat: "Demography & Profile", unit: "Number", rows: ["Wards"], cols: ["Information"], columnKeys: ["value"], data: [["0"]] };
+  const tables = [profile, base];
+  const theme = { heading: "" };
+  const sections = factsheetSections(tables, theme);
+  const html = renderToStaticMarkup(createElement(CatFilter, { tables, theme, sections, actions: createElement("button", null, "Generate PDF") }));
+  assert.equal((html.match(/>View Form<\/button>/g) ?? []).length, 1);
+  assert.ok(html.indexOf(">View Form</button>") < html.indexOf(">Generate PDF</button>"));
+  assert.match(html, /lucide-eye/);
+  assert.equal([...html.matchAll(/<input\b[^>]*>/g)].filter(([input]) => input.includes('type="checkbox"') && input.includes('checked=""')).length, sections.length + 1);
+  const render = (categories) => renderToStaticMarkup(createElement(FactsheetSummary, { tables, theme, categories }));
+  assert.equal((render(undefined).match(/<section\b/g) ?? []).length, 2);
+  assert.equal((render(sections.map((section) => section.cat)).match(/<section\b/g) ?? []).length, 2);
+  assert.match(render(["Demography & Profile"]), /Wards/);
+  assert.doesNotMatch(render(["Revenue & Receipts"]), /Wards/);
+  assert.doesNotMatch(render([]), /<section\b/);
+  assert.doesNotMatch(render(undefined), />View Form<\/button>/);
 });
 
 test("grant and scheme cards retain years and explicit missing values", () => {
@@ -143,7 +171,7 @@ test("each government scheme has separate aligned received/used yearly cards and
   };
   const [section] = buildSections([table]);
   assert.equal(section.yearTables.length, 0);
-  assert.deepEqual(section.comparisons.map((group) => group.title), ["MGNREGA", "PM Awas Yojana", "Others total"]);
+  assert.deepEqual(section.comparisons.map((group) => group.title), ["MGNREGA", "PM Awas Yojana", "Other schemes total"]);
   assert.ok(section.comparisons.every((group) => group.kind === "schemes"));
   assert.deepEqual(section.comparisons[0].cards.map((card) => card.percentage), [60, undefined, 125]);
   assert.deepEqual(section.comparisons[1].cards.map((card) => card.percentage), [20, 0, undefined]);
@@ -168,6 +196,100 @@ test("urban received-only scheme cards preserve duplicate source rows without in
     assert.equal(card.spending.display, "-");
     assert.equal(card.percentage, undefined);
   }
+});
+
+test("year timelines retain each scheme, chronological periods, amounts, coverage and missing states", () => {
+  const table = {
+    ...base, id: "kshetra-panchayat-form-4", cat: "Government Schemes", title: "Schemes", unit: "₹",
+    cols: ["2025-26 used", "2024-25 received", "2024-25 used", "2025-26 received", "2026-27 received", "2026-27 used"],
+    columnKeys: ["2025-26.used", "2024-25.received", "2024-25.used", "2025-26.received", "2026-27.received", "2026-27.used"],
+    rows: ["MGNREGA", "Housing"],
+    data: [["0", "100000 [2/2]", "125000 [2/2]", "200000", "Not reported", "-"], Array(6).fill("Not reported")],
+  };
+  const before = structuredClone(table);
+  const comparisons = buildSections([table])[0].comparisons;
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, /aria-label="Yearly comparisons"/);
+  const lists = [...html.matchAll(/<ol aria-label="([^"]+) by year"[^>]*>([\s\S]*?)<\/ol>/g)];
+  assert.deepEqual(lists.map((match) => match[1]), ["MGNREGA", "Housing"]);
+  for (const [index, comparison] of comparisons.entries()) {
+    const points = [...lists[index][2].matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+    assert.equal(points.length, comparison.cards.length);
+    for (const [year, card] of comparison.cards.entries()) {
+      assert.ok(points[year].includes(`>${card.period}</h4>`));
+      for (const kind of ["income", "spending"]) {
+        assert.ok(points[year].includes(formatFactValue(card[kind].display, comparison[kind].unit, "Government Schemes")));
+      }
+    }
+  }
+  assert.match(lists[0][2], /125\.0%/);
+  assert.match(lists[0][2], />0\.0%/);
+  assert.match(lists[0][2], /\[2\/2\]/);
+  assert.match(lists[1][2], /Not reported|Unavailable/);
+  assert.equal((html.match(/Both received and used amounts must be reported for this year\./g) ?? []).length, 2);
+  assert.deepEqual(table, before);
+
+  const single = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [base], theme: { heading: "" } }));
+  assert.match(single, /<ol aria-label="Income by year"/);
+  for (const period of base.cols) assert.ok(single.includes(`>${period}</h4>`));
+  assert.match(single, />0<\/p>/);
+  assert.match(single, /Not reported/);
+  assert.match(single, /\[2\/3\]/);
+  const empty = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [{ ...base, data: [["-", "-", "-"]] }], theme: { heading: "" } }));
+  for (const period of base.cols) assert.ok(empty.includes(`>${period}</h4>`));
+  assert.match(empty, /No reported numeric values. Missing periods are not zero./);
+});
+
+test("Gram Panchayat scheme total cards are hidden without removing source totals or individual schemes", () => {
+  const form = schemas.find((entry) => entry.id === "gram-panchayat").forms.find((entry) => entry.formNo === 5);
+  const source = formTable("gram-panchayat", form);
+  source.data = source.rows.map(() => source.cols.map(() => "100000"));
+  const [table] = compactTables("gram-panchayat", [source]);
+  const total = "Total (1 to 12)";
+  const before = structuredClone(table);
+  for (const pdf of [false, true]) {
+    const { metrics, sourceMetrics } = buildPresentation([table], {}, pdf);
+    assert.ok(sourceMetrics.some((metric) => metric.label === total));
+    assert.ok(metrics.every((metric) => metric.label !== total));
+    assert.ok(metrics.some((metric) => metric.label === "MGNREGA"));
+  }
+  const comparisons = buildSections([table])[0].comparisons;
+  assert.ok(comparisons.every((group) => group.title !== total));
+  assert.ok(comparisons.some((group) => group.title === "MGNREGA"));
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.doesNotMatch(html, /Total \(1 to 12\)/);
+  assert.match(html, /MGNREGA/);
+  assert.match(factsheetWorkbook([table]), /Total \(1 to 12\)/);
+  assert.deepEqual(table, before);
+  const block = { ...table, id: "kshetra-panchayat-form-4" };
+  assert.ok(buildPresentation([block]).metrics.some((metric) => metric.label === total));
+});
+
+test("individual urban factsheets hide scheme totals and staff but retain financial and population totals and source rows", async () => {
+  const { tables, level } = await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === "nagar-nikay-urban"));
+  const demo = demoTables(tables);
+  const sections = buildSections(demo);
+  assert.ok(sections.every((section) => section.category !== "Human Resources"));
+  assert.ok(factsheetSections(demo, level.theme).every((section) => section.cat !== "Human Resources"));
+  const [finance] = sections.find((section) => section.category === "Income & Spending").comparisons;
+  assert.equal(finance.cards.length, 5);
+  assert.ok(finance.cards.every((card) => card.percentage > 0));
+  assert.ok(sections.find((section) => section.category === "Demography & Profile").groups.flatMap((group) => group.cards).some((card) => card.label === "Population 2011" && card.total));
+  for (const pdf of [false, true]) {
+    const presentation = buildPresentation(demo, {}, pdf);
+    assert.ok(presentation.metrics.every((metric) => metric.category !== "Human Resources"));
+    assert.ok(presentation.metrics.filter((metric) => metric.category === "Government Schemes").every((metric) => !/^(?:grand total|total)\b/i.test(metric.label)));
+    assert.ok(presentation.sourceMetrics.some((metric) => metric.category === "Government Schemes" && metric.label === "Grand total"));
+  }
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: demo, theme: level.theme }));
+  assert.doesNotMatch(html, /Staff and administration|Staffing|Grand total|>Total \(\d+\)</);
+  assert.doesNotMatch(html, /Unavailable|>None<|Both received and used amounts must be reported/);
+  assert.match(html, /Demo scheme 1|Population 2011|Yearly income and spending/);
+  const xml = factsheetWorkbook(tables);
+  assert.match(xml, /Grand total|Total \(1\)|Staffing/);
+  assert.ok(tables.some((table) => table.id === "nagar-nikay-form-11"));
+  const district = await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === "district-urban"));
+  assert.ok(buildSections(district.tables).some((section) => section.category === "Human Resources"), "District urban staffing is unchanged");
 });
 
 test("grant cards use reported received/used totals instead of adding totals to their components", () => {
@@ -297,7 +419,7 @@ test("Government schemes use lakh with at most two decimals in cards and workboo
   assert.match(html, /₹ lakh/);
   assert.match(html, />12\.35</);
   assert.match(html, />7\.65</);
-  assert.doesNotMatch(html, /₹ Cr\.|\d+\.\d{3,}/);
+  assert.doesNotMatch(html.replace(/<[^>]*>/g, " "), /₹ Cr\.|\d+\.\d{3,}/);
   const card = buildSections([table])[0].comparisons[0].cards[0];
   assert.equal(card.percentage, 765432 / 1234567 * 100);
   const xml = factsheetWorkbook([table]);
@@ -329,21 +451,81 @@ test("Other items become one total per source group without mixing units, sectio
     data: [["10", "0", "10 [1/2]"], ["20", "Not reported", "20 [1/2]"], ["50", "50", "50"]],
   };
   const metrics = buildPresentation([table]).metrics;
-  assert.deepEqual(metrics.map((metric) => metric.label), ["Others total", "MGNREGA"]);
+  assert.deepEqual(metrics.map((metric) => metric.label), ["Other schemes total", "MGNREGA"]);
   assert.deepEqual(metrics[0].observations.map((item) => item.value), [30, undefined, undefined]);
   assert.match(metrics[0].observations[1].display, /incomplete/i);
   assert.match(metrics[0].observations[2].display, /coverage/i);
   assert.equal(table.rows.length, 3, "Source forms and full-data exports remain unchanged");
   const explicit = { ...table, rows: [...table.rows, "Total other scheme"], contexts: [...table.contexts, "Total"], data: [...table.data, ["25", "0", "30 [1/2]"]] };
-  assert.deepEqual(buildPresentation([explicit]).metrics.map((metric) => metric.label), ["MGNREGA", "Others total"]);
+  assert.deepEqual(buildPresentation([explicit]).metrics.map((metric) => metric.label), ["MGNREGA", "Other schemes total"]);
   assert.equal(buildPresentation([explicit]).metrics.at(-1).observations[0].value, 25);
   const complete = { ...table, data: [["0 [2/2]", "0", "0"], ["20 [2/2]", "0", "0"], ["50", "50", "50"]] };
   assert.equal(buildPresentation([complete]).metrics[0].observations[0].display, "20 [2/2]");
   const separate = { ...table, rows: [["Other (i)", "₹"], ["Other (ii)", "₹ thousand"], ["Other (iii)", "₹"]], contexts: ["A / (i)", "A / (ii)", "B / (iii)"] };
   assert.equal(buildPresentation([separate]).metrics.length, 3);
   const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
-  assert.match(html, /Others total/);
+  assert.match(html, /Other schemes total/);
   assert.doesNotMatch(html, /Other scheme - item/);
+});
+
+test("Block SFC work items become separate totals in previews and PDF data, retaining source export rows", () => {
+  const form = schemas.find((entry) => entry.id === "kshetra-panchayat").forms.find((entry) => entry.formNo === 5);
+  const source = formTable("kshetra-panchayat", form);
+  source.data = source.rows.map((_, row) => source.cols.map((__, column) => String((row + 1) * 100 + column)));
+  const [table] = compactTables("kshetra-panchayat", [source]);
+  const families = ["PDS marketing godown supervision", "Multi-Gram Panchayat works"];
+  for (const pdf of [false, true]) {
+    const { metrics, sourceMetrics, panels } = buildPresentation([table], {}, pdf);
+    for (const family of families) {
+      const sourceRows = table.rows.flatMap((row, index) => row[0].startsWith(`${family} - item`) ? [index] : []);
+      assert.equal(sourceRows.length, 2);
+      for (const dimension of ["received", "used"]) {
+        const total = metrics.find((metric) => metric.label === `${family} total` && metric.dimension === dimension);
+        assert.ok(total);
+        assert.ok(panels.some((panel) => panel.metrics.includes(total)));
+        for (const item of total.observations) {
+          const column = table.columnKeys.indexOf(`${item.period}.${dimension}`);
+          assert.equal(item.value, sourceRows.reduce((sum, row) => sum + Number(table.data[row][column]), 0));
+        }
+      }
+      assert.equal(sourceMetrics.filter((metric) => metric.label.startsWith(`${family} - item`)).length, 4);
+    }
+    assert.ok(metrics.every((metric) => !families.some((family) => metric.label.startsWith(`${family} - item`))));
+  }
+  const [comparison] = buildSections([table])[0].comparisons;
+  for (const family of families) {
+    assert.ok(comparison.income.includes.includes(`${family} total`));
+    assert.ok(comparison.spending.includes.includes(`${family} total`));
+  }
+  const grandTotal = table.rows.findIndex((row) => row[0] === "Grand total");
+  assert.equal(comparison.cards[0].income.display, table.data[grandTotal][0]);
+  assert.equal(comparison.cards[0].spending.display, table.data[grandTotal][1]);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  const xml = factsheetWorkbook([table]);
+  for (const family of families) {
+    assert.equal(html.split(`>${family} total</li>`).length - 1, 2);
+    assert.ok(xml.includes(`${family} - item 1`));
+    assert.ok(xml.includes(`${family} - item 2`));
+  }
+  assert.doesNotMatch(html, /(?:PDS marketing godown supervision|Multi-Gram Panchayat works) - item/);
+});
+
+test("named work totals preserve explicit totals, missing components and separate reporting groups", () => {
+  const family = "PDS marketing godown supervision";
+  const table = {
+    ...base, cat: "Grants (SFC / CFC)", rows: [`${family} - item 1`, `${family} - item 2`],
+    contexts: ["Works / (i)", "Works / (ii)"],
+    data: [["0", "10", "10 [1/2]"], ["0", "Not reported", "20 [1/2]"]],
+  };
+  const [metric] = buildPresentation([table]).metrics;
+  assert.equal(metric.label, `${family} total`);
+  assert.deepEqual(metric.observations.map((item) => item.value), [0, undefined, undefined]);
+  assert.match(metric.observations[1].display, /incomplete components/);
+  assert.match(metric.observations[2].display, /coverage/);
+  const explicit = { ...table, rows: [...table.rows, `${family} total`], contexts: [...table.contexts, "Works"], data: [...table.data, ["5", "6", "7"]] };
+  assert.deepEqual(buildPresentation([explicit]).metrics[0].observations.map((item) => item.value), [5, 6, 7]);
+  const separate = { ...table, rows: [[table.rows[0], "₹"], [table.rows[1], "₹ thousand"], [table.rows[1], "₹"]], contexts: ["A / (i)", "A / (ii)", "B / (ii)"], data: [...table.data, ["100", "100", "100"]] };
+  assert.equal(buildPresentation([separate]).metrics.length, 3);
 });
 
 test("annual presentation retains extra years, zero, gaps and separate reporting coverage", () => {
@@ -431,7 +613,7 @@ test("numbers become cards, yearly numbers become tables with change, Yes / No a
   const sections = buildSections(tables);
   const profile = sections.find((section) => section.category === "Demography & Profile");
   const cards = profile.groups.flatMap((group) => group.cards);
-  assert.deepEqual(cards.map((card) => [card.label, card.display, card.total, card.ring?.pct]), [["Total population", "100", true, undefined], ["Female", "40", false, 40], ["Male", "60", false, 60]]);
+  assert.deepEqual(cards.map((card) => [card.label, card.display, card.total, card.population]), [["Total population", "100", true, { male: "60", female: "40", maleShare: 60, femaleShare: 40 }]]);
   assert.equal(profile.yearTables.length + profile.answerTables.length, 0);
 
   const income = sections.find((section) => section.category === "Revenue & Receipts");
@@ -443,6 +625,132 @@ test("numbers become cards, yearly numbers become tables with change, Yes / No a
 
   const audit = sections.find((section) => section.category === "Audit & Governance").answerTables[0];
   assert.deepEqual(audit.rows[0].cells.filter((cell) => ["2020-21", "2021-22", "2022-23"].includes(cell.period)).map((cell) => cell.answer), ["yes", "no", "missing"]);
+});
+
+test("population, SC and ST share one three-card group wherever sex breakdowns are supplied", async () => {
+  for (const id of ["block-rural", "gram-panchayat-rural", "nagar-nikay-urban", "district-urban"]) {
+    const { tables, level } = await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === id));
+    const demo = demoTables(tables);
+    const population = buildSections(demo).find((section) => section.category === "Demography & Profile");
+    const groups = population.groups.filter((group) => group.cards.some((card) => card.population));
+    assert.equal(groups.length, id === "district-urban" ? 3 : 1, id);
+    for (const group of groups) {
+      const cards = group.cards.slice(0, 3);
+      assert.equal(cards.length, 3);
+      assert.match(cards[0].label, /population/i);
+      assert.match(cards[1].label, /Scheduled Castes?|SC population/i);
+      assert.match(cards[2].label, /Scheduled Tribes?|ST population/i);
+      for (const card of cards) {
+        assert.ok(card.population, `${id}: ${card.label}`);
+        const value = (display) => Number(display.replace(/,/g, ""));
+        assert.equal(value(card.display), value(card.population.male) + value(card.population.female), `${id}: ${card.label}`);
+        assert.equal(card.population.maleShare, value(card.population.male) / value(card.display) * 100);
+        assert.equal(card.population.femaleShare, value(card.population.female) / value(card.display) * 100);
+      }
+    }
+    const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: demo, theme: level.theme }));
+    assert.doesNotMatch(html, /<h4[^>]*>[^<]*population: (Male|Female)/i);
+    for (const label of ["Total", "Male", "Female"]) {
+      assert.match(html, new RegExp(`<dt[^>]*><svg[^>]*aria-hidden="true"[^>]*>[\\s\\S]*?<\\/svg>${label}<\\/dt>`));
+    }
+  }
+  const rural = await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === "district-rural"));
+  const cards = buildSections(demoTables(rural.tables)).find((section) => section.category === "Demography & Profile").groups.flatMap((group) => group.cards);
+  assert.ok(cards.every((card) => !card.population), "Total-only district data must not acquire invented sex counts");
+  assert.equal(buildSections(rural.tables).find((section) => section.category === "Demography & Profile").groups.length, 0, "Empty total-only groups must retain the section's unavailable-data notice");
+});
+
+test("combined population cards preserve missing totals, zero, source periods and reporting coverage", () => {
+  const table = {
+    ...base, id: "nagar-nikay-form-1", cat: "Demography & Profile", title: "Population", unit: "Number",
+    cols: ["Male", "Female", "Total", "Information"], columnKeys: ["male", "female", "total", "value"],
+    rows: ["Population 2011", "Scheduled Caste population", "Scheduled Tribe population"],
+    contexts: ["Population 2011", "Population 2011", "Population 2011"],
+    data: [["0 [1/2]", "Not reported", "12 [1/2]", "—"], ["3", "4", "Not reported", "—"], ["0", "0", "0", "—"]],
+  };
+  const [group] = buildSections([table])[0].groups;
+  assert.equal(group.cards.length, 3);
+  assert.deepEqual(group.cards[0].population, { male: "0 [1/2]", female: "Not reported" });
+  assert.equal(group.cards[0].display, "12 [1/2]");
+  assert.match(group.cards[0].period, /2011/);
+  assert.equal(group.cards[1].display, "Not reported", "A missing total must not be calculated from the sex counts");
+  assert.equal(group.cards[2].display, "0");
+  assert.deepEqual(group.cards[2].population, { male: "0", female: "0" });
+  const extra = { ...table, data: [["0", "1", "1", "99"], ...table.data.slice(1)] };
+  assert.ok(buildSections([extra])[0].groups[0].cards.some((card) => card.display === "99"), "Additional supplied snapshot values must not disappear");
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, /12 \[1\/2\]|Not reported/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+});
+
+test("population shares use positive reported totals and matching complete coverage without inventing ratios", () => {
+  const table = {
+    ...base, id: "nagar-nikay-form-1", cat: "Demography & Profile", title: "Population", unit: "Number",
+    cols: ["Male", "Female", "Total"], columnKeys: ["male", "female", "total"],
+    rows: ["Population 2011", "SC population", "ST population", "Slums population", "Missing population", "Zero population", "Invalid population", "Empty cohort population"],
+    data: [["0", "10", "10"], ["2 [2/2]", "8 [2/2]", "10 [2/2]"], ["2 [1/2]", "8 [1/2]", "10 [1/2]"], ["2 [1/1]", "8 [2/2]", "10 [2/2]"], ["2", "8", "Not reported"], ["0", "0", "0"], ["-1", "11", "10"], ["2 [0/0]", "8 [0/0]", "10 [0/0]"]],
+  };
+  const cards = buildSections([table])[0].groups[0].cards;
+  assert.deepEqual(cards.map((card) => [card.population.maleShare, card.population.femaleShare]), [
+    [0, 100], [20, 80], [undefined, undefined], [undefined, 80], [undefined, undefined], [undefined, undefined], [undefined, undefined], [undefined, undefined],
+  ]);
+  const periods = { ...table, rows: [table.rows[0]], cols: ["Male (2011)", "Female (2021)", "Total (2011)"], data: [["2", "8", "10"]] };
+  const [periodCard] = buildSections([periods])[0].groups[0].cards;
+  assert.equal(periodCard.population.maleShare, 20);
+  assert.equal(periodCard.population.femaleShare, undefined);
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, />0\.0% of total<\/span><\/dd>/);
+  assert.match(html, />20\.0% of total<\/span><\/dd>/);
+  assert.match(html, /Share unavailable/);
+  assert.doesNotMatch(html, /NaN|Infinity/);
+});
+
+test("numeric snapshot subgroups share a compact grid without losing headings or individual counts", async () => {
+  const escape = (text) => renderToStaticMarkup(createElement("span", null, text)).slice(6, -7);
+  for (const id of ["gram-panchayat-rural", "nagar-nikay-urban", "district-rural"]) {
+    const { tables, level } = await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === id));
+    const demo = demoTables(tables);
+    const before = structuredClone(demo);
+    const profile = buildSections(demo).find((section) => section.category === "Demography & Profile");
+    const expected = profile.groups.filter((group) => !group.population);
+    const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: demo, theme: level.theme }));
+    const grid = html.split('aria-label="Counts by source section"')[1].split("</section>")[0];
+    const articles = [...grid.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)].map((match) => match[1]);
+    assert.equal(articles.length, expected.length, id);
+    if (id === "gram-panchayat-rural") {
+      const small = grid.split('aria-label="Compact count sections"')[1].split('aria-label="Detailed count sections"')[0];
+      const large = grid.split('aria-label="Detailed count sections"')[1];
+      assert.equal((small.match(/<article\b/g) ?? []).length, 6);
+      assert.equal((large.match(/<article\b/g) ?? []).length, 2);
+      for (const group of expected) assert.ok((group.cards.length > 2 ? large : small).includes(`>${escape(group.title)}</h3>`));
+    }
+    for (const group of expected) {
+      const article = articles.find((markup) => markup.includes(`>${escape(group.title)}</h3>`));
+      assert.ok(article, `${id}: ${group.title}`);
+      for (const card of group.cards) {
+        assert.ok(article.includes(`>${escape(card.label)}</span></dt>`), card.label);
+        assert.ok(article.includes(`>${escape(formatFactValue(card.display, card.unit))}</dd>`), card.display);
+        if (card.unit !== "Number") assert.ok(article.includes(card.unit), card.unit);
+        if (card.period) assert.ok(article.includes(escape(card.period)), card.period);
+      }
+    }
+    assert.deepEqual(demo, before);
+  }
+});
+
+test("compact snapshot cards retain units, zero, coverage and source periods", () => {
+  const table = {
+    ...base, id: "nagar-nikay-form-1", cat: "Demography & Profile", title: "Basic details", unit: "Number",
+    cols: ["As on 31 March 2025"], columnKeys: ["value"],
+    rows: [["Wards", "Number"], ["Area", "sq km"]], contexts: ["Ward count", "Area"],
+    data: [["0 [2/3]"], ["12.5"]],
+  };
+  const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [table], theme: { heading: "" } }));
+  assert.match(html, /aria-label="Counts by source section"/);
+  assert.match(html, />0 \[2\/3\]<\/dd>/);
+  assert.match(html, />12\.5<\/dd>/);
+  assert.match(html, /sq km/);
+  assert.match(html, /As on 31 March 2025/);
 });
 
 test("audit rows keep their yearly Yes / No answers for year-column forms", () => {
@@ -511,6 +819,22 @@ test("all seven summary PDFs keep A4 portrait and paginate all source indicators
   assert.ok(expanded, "Long bilingual factsheets must expand rather than omit indicators or clip content");
 });
 
+test("PDFs retain financial breakdown figures but keep source references out of printed content", () => {
+  const table = { ...base, src: "INTERNAL_REFERENCE_TOKEN", rows: ["Grand total", "SFC funds", "Property tax"], data: [["100", "110", "120"], ["80", "90", "100"], ["20", "20", "20"]] };
+  const drawn = [];
+  const event = ["preProcessText", function (payload) { drawn.push(payload.text.flat().join(" ")); }];
+  jsPDF.API.events.push(event);
+  try {
+    const doc = createSummaryPdf({ title: "Financial details", levelLabel: "GP", levelSlug: "gram-panchayat", tables: [table], fonts });
+    const text = drawn.join(" ");
+    for (const label of table.rows) assert.ok(text.includes(label), label);
+    assert.doesNotMatch(text, /INTERNAL_REFERENCE_TOKEN|Source keys and full calculations|Source reference periods/);
+    assert.match(doc.output(), /INTERNAL_REFERENCE_TOKEN/);
+  } finally {
+    jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1);
+  }
+});
+
 test("PDFs include every scheme, bilingual source headings and lakh amounts inside readable page bounds", () => {
   const form = schemas.find((type) => type.id === "kshetra-panchayat").forms.find((form) => form.formNo === 4);
   const table = {
@@ -536,6 +860,24 @@ test("PDFs include every scheme, bilingual source headings and lakh amounts insi
     assert.ok(drawn.every((item) => item.y >= 10 && item.y <= 291), "PDF text must remain inside A4 margins");
     const presentation = buildPresentation([table], {}, true);
     assert.equal(presentation.represented, presentation.total);
+  } finally {
+    jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1);
+  }
+});
+
+test("urban demo PDFs label illustrative figures on every page and omit hidden scheme totals and staff", async () => {
+  const { tables, level } = await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === "nagar-nikay-urban"));
+  const drawn = [];
+  const event = ["preProcessText", function (payload) {
+    drawn.push(payload.text.flat().join(" "));
+  }];
+  jsPDF.API.events.push(event);
+  try {
+    const doc = createSummaryPdf({ title: "Urban demo", levelLabel: level.label, levelSlug: level.slug, tables: demoTables(tables), counts: {}, fonts });
+    const text = drawn.join(" ");
+    assert.equal(drawn.filter((line) => line.startsWith("Demo data: illustrative only, not reported figures")).length, doc.getNumberOfPages());
+    assert.doesNotMatch(text, /Reported submissions only|Staffing|Grand total -|Total \([1-4]\)/);
+    assert.match(text, /Demo scheme 1/);
   } finally {
     jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1);
   }

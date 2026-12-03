@@ -47,7 +47,7 @@ export function FactsheetFormatDialog({ format, onClose }: { format: FactsheetFo
     {error && <RealtimeApiNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />}
     {loading && <LoadingIndicator message="Loading factsheet format..." />}
     {shown && <>
-      <CatFilter key={String(demo)} tables={shown} sections={factsheetSections(shown, theme)} theme={theme} actions={<FactsheetPdfButton title={`${format.documentTitle} (Format)`} levelLabel={level.label} levelSlug={level.slug} view={format.view} tables={shown} counts={{}} label="Generate PDF" />} />
+      <CatFilter key={String(demo)} title={format.documentTitle} tables={shown} sections={factsheetSections(shown, theme)} theme={theme} actions={<FactsheetPdfButton title={`${format.documentTitle} (Format)`} levelLabel={level.label} levelSlug={level.slug} view={format.view} tables={shown} counts={{}} label="Generate PDF" />} />
     </>}
   </Dialog>;
 }

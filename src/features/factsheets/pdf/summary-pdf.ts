@@ -10,6 +10,7 @@ const text = (value: string) => value.replace(/₹/g, "INR ").replace(/[–—�
 
 export function createSummaryPdf(options: FactsheetPdfOptions) {
   const summary = buildPresentation(options.tables, options.counts, true);
+  const demo = options.tables.some((table) => table.note?.startsWith("Demo data:"));
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const font = options.fonts ? "Hind" : "helvetica";
   if (options.fonts) {
@@ -113,7 +114,6 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
     });
   };
   const panelTitle = (panel: SummaryPanel) => `${panel.title} (${displayUnit(panel.unit, panel.category)})`;
-  const panelSource = (panel: SummaryPanel) => [...new Set(panel.metrics.map((metric) => metric.source).filter(Boolean))].join("; ") || "Source reference periods; missing is not zero";
   const panelValues = (panel: SummaryPanel) => panel.metrics.map((metric, index) => {
     const item = latestObservation(metric);
     const value = item ? `${item.period}: ${formatFactValue(item.display, metric.unit, metric.category)}` : "No reported value";
@@ -121,8 +121,7 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
     return `${panel.chart ? `${index + 1}. ` : ""}${metric.label} - ${value}${share}${panel.unit === "Source units" ? ` ${displayUnit(metric.unit, metric.category)}` : ""}`;
   });
   const panelHeight = (panel: SummaryPanel) => Math.max(50, 18 + textHeight(panelTitle(panel), 80, 9, true)
-    + (panel.chart ? 28 : 0) + panelValues(panel).reduce((sum, value) => sum + textHeight(value, 86) + 1, 0)
-    + textHeight(panelSource(panel), 86, 7.5));
+    + (panel.chart ? 28 : 0) + panelValues(panel).reduce((sum, value) => sum + textHeight(value, 86) + 1, 0));
   const drawPanel = (panel: SummaryPanel, x: number, y: number, height: number) => {
     card(x, y, 92, height);
     doc.setTextColor(...palette.primary);
@@ -138,8 +137,6 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
       cursor += write(value, x + 3, cursor, 86);
       cursor += 1;
     }
-    doc.setTextColor(110, 100, 91);
-    write(panelSource(panel), x + 3, y + height - 4 - textHeight(panelSource(panel), 86, 7.5) + 2.65, 86, 7.5);
   };
   const view = options.levelSlug === "nagar-nikay" ? "urban" : options.view;
 
@@ -210,7 +207,6 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
       cursorY += height + 4;
     }
   }
-  // Source keys are shared between the panel footer and the compact source list.
   const sources = [...new Set(summary.panels.flatMap((panel) => panel.metrics.map((metric) => metric.source).filter(Boolean)))];
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page++) {
@@ -226,10 +222,9 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
     doc.setDrawColor(...palette.primary); doc.setLineWidth(0.3);
     doc.line(margin, 280, width - margin, 280);
     doc.setTextColor(110, 100, 91); doc.setFont(font, "normal"); doc.setFontSize(7.5);
-    doc.text(`Reported submissions only | ${page} / ${pages}`, margin, 285);
-    doc.text("Source keys and full calculations: website indicator details", margin, 290);
+    doc.text(`${demo ? "Demo data: illustrative only, not reported figures" : "Reported submissions only"} | ${page} / ${pages}`, margin, 285);
   }
-  // Include source/calculation provenance in searchable document metadata as well.
+  // Keep provenance in metadata without repeating source references on printed pages.
   doc.setProperties({ subject: sources.join("; "), keywords: options.tables.flatMap((table) => table.rows.map((row) => {
     if (typeof row === "string") return "";
     return row[2] && row[3] ? `${row[0]} = ${row[2]} / ${row[3]} x 100` : "";

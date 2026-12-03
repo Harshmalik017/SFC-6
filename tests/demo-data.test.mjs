@@ -5,6 +5,7 @@ import { loadTs } from "./helpers/load-ts.mjs";
 const { FACTSHEET_FORMATS } = loadTs("src/features/factsheets/formats.ts");
 const { loadFactsheetFormat } = loadTs("src/features/factsheets/templates.ts");
 const { demoTables } = loadTs("src/features/factsheets/demo.ts");
+const { buildSections } = loadTs("src/features/factsheets/summary-model.ts");
 
 const num = (value) => Number(String(value).replace(/,/g, ""));
 const labelOf = (row) => (Array.isArray(row) ? row[0] : row);
@@ -90,4 +91,31 @@ test("demo grand totals equal their parts and shares are derived from the figure
   const sfc = rowValues(income, /^SFC/);
   const total = rowValues(income, /^Grand total/);
   rowValues(shares, /^SFC share/).forEach((share, column) => assert.equal(share, (num(sfc[column]) / num(total[column]) * 100).toFixed(1)));
+});
+
+test("individual urban demos fill scheme received/used years and placeholder names without changing source tables", async () => {
+  const { tables } = await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === "nagar-nikay-urban"));
+  const before = structuredClone(tables);
+  const demo = demoTables(tables);
+  assert.deepEqual(tables, before);
+  assert.deepEqual(demoTables(tables), demo, "Demo generation must remain deterministic");
+  const source = tables.find((table) => table.id === "nagar-nikay-form-6");
+  assert.ok(source.columnKeys.every((key) => /^\d{4}-\d{2}$/.test(key)));
+  const section = buildSections(demo).find((section) => section.category === "Government Schemes");
+  assert.equal(section.comparisons.filter((group) => /^Demo scheme \d+$/.test(group.title)).length, 3);
+  for (const group of section.comparisons) {
+    assert.doesNotMatch(group.title, /^(None|Total|Grand total)$/i);
+    assert.equal(group.cards.length, 5);
+    for (const card of group.cards) {
+      const received = num(card.income.display), used = num(card.spending.display);
+      assert.ok(received > 0 && used > 0 && used <= received, `${group.title}: ${card.period}`);
+      assert.equal(card.percentage, used / received * 100);
+      assert.equal(card.unavailableReason, undefined);
+    }
+  }
+  const live = buildSections(tables).find((section) => section.category === "Government Schemes");
+  assert.ok(live.comparisons.some((group) => group.title === "None"));
+  assert.ok(live.comparisons.every((group) => group.cards.every((card) => card.spending.display === "-" && card.percentage === undefined)));
+  const district = (await loadFactsheetFormat(FACTSHEET_FORMATS.find((format) => format.id === "district-urban"))).tables;
+  assert.ok(demoTables(district).filter((table) => table.cat === "Government Schemes").every((table) => table.columnKeys.every((key) => /^\d{4}-\d{2}$/.test(key))), "District urban demo dimensions remain unchanged");
 });

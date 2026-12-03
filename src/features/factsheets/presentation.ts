@@ -19,6 +19,7 @@ export type Metric = {
   category: Cat;
   annual: boolean;
   dimension: string;
+  itemTotal?: boolean;
   observations: Observation[];
 };
 export type SummaryPanel = { id: string; title: string; category: Cat; unit: string; metrics: Metric[]; years: string[]; chart: boolean; kind: "line" | "bar" | "donut" | "table" };
@@ -62,17 +63,22 @@ export function sumMetrics(group: Metric[], label: string, context = group[0]?.c
   };
 }
 
-function otherFamily(metric: Metric) {
+function itemFamily(metric: Metric) {
   if (!/^(?:₹(?: thousand| lakh)?|Number|km|sq km|hectare|sq m|kilolitre|metric tonne|litre)$/.test(metric.unit)) return;
+  const parent = metric.context?.replace(/\s*\/\s*\((?:[ivxlcdm]+|\d+)\).*$/i, "") ?? "";
+  const work = /^(PDS marketing godown supervision|Multi-Gram Panchayat works)\s*(?:[-–—]\s*item\s+\d+|[-–—]?\s*total)$/i.exec(metric.label);
+  if (work && metric.category === "Grants (SFC / CFC)") {
+    return { family: work[1].toLowerCase(), total: /\btotal$/i.test(metric.label), parent, label: `${work[1]} total` };
+  }
   const match = /^((?:total|कुल|योग)\s+)?(?:others?\b|अन्य)(.*)$/i.exec(metric.label);
   if (!match) return;
   const family = match[2].replace(/,?\s*if any\b/i, "").replace(/\b(?:sub)?total\b/gi, "").split(/\s*[-–—]\s*|\s*\(/)[0].trim().toLowerCase();
-  return { family, total: !!match[1] || /\b(?:sub)?total\b/i.test(metric.label), parent: metric.context?.replace(/\s*\/\s*\((?:[ivxlcdm]+|\d+)\).*$/i, "") ?? "" };
+  return { family, total: !!match[1] || /\b(?:sub)?total\b/i.test(metric.label), parent, label: metric.category === "Government Schemes" ? "Other schemes total" : "Others total" };
 }
 
-function combineOthers(metrics: Metric[]): Metric[] {
+function combineItemTotals(metrics: Metric[]): Metric[] {
   const others = metrics.flatMap((metric) => {
-    const info = otherFamily(metric);
+    const info = itemFamily(metric);
     return info ? [{ metric, ...info }] : [];
   });
   const groups = new Map<string, typeof others>();
@@ -88,8 +94,8 @@ function combineOthers(metrics: Metric[]): Metric[] {
     const total = totals.length === 1 ? totals[0].metric : undefined;
     if (!total && group.length === 1 && !/\bitem\s+\d+|\((?:[ivxlcdm]+|\d+)\)\s*$/i.test(first.metric.label)) continue;
     for (const item of group) replacements.set(item.metric, undefined);
-    if (total) replacements.set(total, { ...total, label: "Others total", context: first.parent });
-    else replacements.set(first.metric, sumMetrics(group.map((item) => item.metric), "Others total", first.parent));
+    const combined = total ? { ...total, label: first.label, context: first.parent } : sumMetrics(group.map((item) => item.metric), first.label, first.parent);
+    replacements.set(total ?? first.metric, { ...combined, itemTotal: true });
   }
   return metrics.flatMap((metric) => replacements.has(metric) ? replacements.get(metric) ?? [] : [metric]);
 }
@@ -102,7 +108,7 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
   const sourceMetrics: Metric[] = [];
   const candidates: SummaryPanel[] = [];
   tables.forEach((table) => {
-    if (table.cat === "Key Percentages") return;
+    if (table.cat === "Key Percentages" || table.id === "nagar-nikay-form-11") return;
     const keys = table.columnKeys ?? table.cols;
     const annual = keys.some((key) => /^\d{4}-\d{2}(?:\.|$)/.test(key));
     const dimensions = annual ? [...new Set(keys.filter((key) => /^\d{4}-\d{2}(?:\.|$)/.test(key)).map((key) => key.slice(7)))] : [""];
@@ -128,7 +134,11 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
     });
     // Calculations retain source rows even when Other items collapse in the presentation.
     sourceMetrics.push(...rawMetrics);
-    const tableMetrics = combineOthers(rawMetrics);
+    const visibleMetrics = table.id === "gram-panchayat-form-5"
+      ? rawMetrics.filter((metric) => metric.label !== "Total (1 to 12)")
+      : table.id === "nagar-nikay-form-6"
+        ? rawMetrics.filter((metric) => !/^(?:grand\s+total|sub-?total|total)\b/i.test(metric.label)) : rawMetrics;
+    const tableMetrics = combineItemTotals(visibleMetrics);
     metrics.push(...tableMetrics);
     const groups = new Map<string, Metric[]>();
     for (const metric of tableMetrics) {

@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, X } from "lucide-react";
+"use client";
+import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleAlert, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { formatFactValue, type Tbl, type Theme } from "../model";
 import { buildSections, type Answer, type AnswerTable, type CardGroup, type CardModel, type FinanceComparison, type YearTable } from "../summary-model";
 import type { Counts } from "@/lib/domain/numbers";
@@ -6,14 +8,37 @@ import { CATEGORY_ICONS } from "./category-meta";
 import { categorySubsections, categoryTitle } from "../headings";
 import { SectionHeading } from "./section-heading";
 import { DEFAULT_COLORS, Ring } from "./factsheet-visuals";
-import { FormViewButton } from "./form-view-button";
-import { formRefs } from "../form-refs";
 import { CardIcon } from "./card-icons";
 import { XlsDownloadButton } from "./xls-download-button";
 import { displayUnit } from "@/lib/domain/currency";
 
 function NumberCard({ card, color, heading, title }: { card: CardModel; color: string; heading: string; title?: string }) {
-  return <article className={`clay-panel relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl p-4 ${card.total ? "ring-1 ring-orange-300/60" : ""}`}>
+  const population = card.population;
+  if (population) return <article className="clay-panel relative min-w-0 overflow-hidden rounded-2xl p-4 text-center" style={{ background: `color-mix(in srgb, ${color} 10%, #fffaf0)` }}>
+    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
+    <div className="flex items-center justify-center gap-3">
+      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><CardIcon label={card.label} title={title} unit={card.unit} className="h-5 w-5" /></span>
+      <div className="min-w-0">
+        <h4 className={`break-words text-[13px] font-semibold leading-snug ${heading}`}>{card.label}</h4>
+        {card.period && <p className="mt-1 break-words text-xs text-amber-900">{card.period}</p>}
+      </div>
+    </div>
+    <dl className="mt-3 grid min-w-0 grid-cols-2 gap-x-3 gap-y-3">
+      <div className="col-span-2 min-w-0 rounded-xl border border-amber-200/70 bg-white/50 p-2.5">
+        <dt className="flex items-center justify-center gap-1.5 text-xs font-medium text-amber-900"><CardIcon label="Total population" unit={card.unit} className="h-3.5 w-3.5 shrink-0" />Total</dt>
+        <dd className="mt-1 break-words text-2xl font-bold leading-tight tabular-nums text-amber-950">{formatFactValue(card.display, card.unit)}</dd>
+      </div>
+      {(["male", "female"] as const).map((part) => {
+        const share = part === "male" ? population.maleShare : population.femaleShare;
+        return <div key={part} className={`min-w-0 rounded-xl border p-2.5 ${part === "male" ? "border-blue-200 bg-blue-50 text-blue-950" : "border-pink-200 bg-pink-50 text-pink-950"}`}>
+          <dt className="flex items-center justify-center gap-1.5 text-xs font-medium"><CardIcon label={part} unit={card.unit} className="h-3.5 w-3.5 shrink-0" />{part === "male" ? "Male" : "Female"}</dt>
+          <dd className="mt-1 break-words text-base font-semibold leading-tight tabular-nums">{formatFactValue(population[part], card.unit)}</dd>
+          <dd className="mt-1 text-[11px] leading-snug tabular-nums"><span className={`inline-block max-w-full break-words rounded-full border px-2 py-0.5 font-medium ${part === "male" ? "border-blue-200 bg-blue-100" : "border-pink-200 bg-pink-100"}`}>{share === undefined ? "Share unavailable" : `${share.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% of total`}</span></dd>
+        </div>;
+      })}
+    </dl>
+  </article>;
+  return <article className={`clay-panel relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl p-4 ${card.total ? "ring-1 ring-orange-300/60" : ""}`} style={{ background: `color-mix(in srgb, ${color} 10%, #fffaf0)` }}>
     <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: color, opacity: card.total ? 1 : 0.55 }} />
     <div className="flex items-start justify-between gap-3">
       <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><CardIcon label={card.label} title={title} unit={card.unit} className="h-5 w-5" /></span>
@@ -28,11 +53,55 @@ function NumberCard({ card, color, heading, title }: { card: CardModel; color: s
 }
 
 function CardSet({ group, colors, heading, offset }: { group: CardGroup; colors: string[]; heading: string; offset: number }) {
+  const fourPopulationCards = group.cards.length === 4 && group.cards.every((card) => card.population);
   return <div className="min-w-0 space-y-2">
     {group.title && <h3 className="break-words text-xs font-semibold text-amber-900">{group.title}</h3>}
-    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className={`grid min-w-0 grid-cols-1 gap-3 ${fourPopulationCards ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
       {group.cards.map((card, index) => <NumberCard key={card.id} card={card} color={colors[(offset + index) % colors.length]} heading={heading} title={group.title} />)}
     </div>
+  </div>;
+}
+
+function CountGroupCard({ group, color, heading }: { group: CardGroup; color: string; heading: string }) {
+  const first = group.cards[0];
+  const medical = group.cards.some((card) => /medical colleges?|चिकित्सा महाविद्यालय/i.test(card.label));
+  const accent = medical ? "#15803d" : color;
+  return <article className="clay-panel relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl p-3 text-center" style={{ background: `color-mix(in srgb, ${accent} 10%, #fffaf0)` }}>
+    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: accent }} />
+    <div className="flex min-h-12 items-center justify-center gap-2">
+      <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: accent }}><CardIcon label={first.label} title={group.title} unit={first.unit} className="h-4 w-4" /></span>
+      <h3 className={`min-w-0 break-words text-xs font-semibold leading-snug sm:text-[13px] ${medical ? "text-green-900" : heading}`}>{group.title}</h3>
+    </div>
+    <dl className={`mt-2 grid min-w-0 flex-1 auto-rows-fr gap-2 ${group.cards.length === 4 ? "grid-cols-2 xl:grid-cols-4" : group.cards.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+      {group.cards.map((card) => {
+        const school = /school|college|पाठशाला|विद्यालय|महाविद्यालय/i.test(card.label);
+        const green = medical || school && /government|\bgovt\b|सरकारी|शासकीय/i.test(card.label);
+        const blue = school && /private|निजी/i.test(card.label);
+        const tone = green ? "border-green-200 bg-green-50 text-green-950" : blue ? "border-blue-200 bg-blue-50 text-blue-950" : "border-amber-200/70 bg-white/50 text-amber-950";
+        return <div key={card.id} className={`flex min-w-0 flex-col items-center justify-center rounded-xl border p-2 ${tone}`}>
+          <dt className="flex max-w-full items-start justify-center gap-1 text-[11px] font-medium leading-snug"><CardIcon label={card.label} title={group.title} unit={card.unit} className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="min-w-0 break-words">{card.label}</span></dt>
+          <dd className="mt-1 max-w-full break-words text-lg font-bold leading-tight tabular-nums">{formatFactValue(card.display, card.unit)}</dd>
+          {(card.unit !== "Number" || card.period) && <dd className="mt-1 max-w-full break-words text-[11px]">{[card.unit !== "Number" ? displayUnit(card.unit) : "", card.period].filter(Boolean).join(" · ")}</dd>}
+        </div>;
+      })}
+    </dl>
+  </article>;
+}
+
+function SectionCards({ groups, colors, heading, offset }: { groups: CardGroup[]; colors: string[]; heading: string; offset: number }) {
+  const population = groups.filter((group) => group.population);
+  const other = groups.filter((group) => !group.population);
+  const compact = (group: CardGroup) => group.cards.every((card) => !card.text && !card.ring && !card.population);
+  const small = other.filter((group) => compact(group) && group.cards.length <= 2);
+  const large = other.filter((group) => compact(group) && group.cards.length > 2);
+  return <div className="min-w-0 space-y-4">
+    {population.map((group, index) => <CardSet key={group.id} group={group} colors={colors} heading={heading} offset={offset + index} />)}
+    {other.length > 0 && <div role="group" aria-label="Counts by source section" className="min-w-0 space-y-3">
+      {[small, large].map((row, index) => row.length > 0 && <div key={index} role="group" aria-label={index === 0 ? "Compact count sections" : "Detailed count sections"} className={`grid min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 ${index === 0 ? "lg:grid-cols-3" : ""}`}>
+        {row.map((group) => <CountGroupCard key={group.id} group={group} color={colors[(offset + population.length + other.indexOf(group)) % colors.length]} heading={heading} />)}
+      </div>)}
+      {other.filter((group) => !compact(group)).map((group) => <CardSet key={group.id} group={group} colors={colors} heading={heading} offset={offset + population.length + other.indexOf(group)} />)}
+    </div>}
   </div>;
 }
 
@@ -41,18 +110,30 @@ function Change({ up, text }: { up: boolean; text?: string }) {
   return <span className={`ml-1.5 inline-flex items-center gap-0.5 text-[11px] font-semibold ${up ? "text-emerald-700" : "text-rose-700"}`}><Arrow aria-hidden="true" className="h-3 w-3" /><span className="sr-only">{up ? "Up" : "Down"}</span>{text}</span>;
 }
 
+function TimelineYear({ period, color, children }: { period: string; color: string; children: ReactNode }) {
+  return <li className="relative grid min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-2">
+    <span aria-hidden="true" className="absolute -left-[18px] top-3 h-2 w-2 rounded-full ring-4 ring-[#fff8ed]" style={{ background: color }} />
+    <h4 className="break-words pt-2 text-[11px] font-bold tabular-nums text-amber-950">{period}</h4>
+    <div className="min-w-0">{children}</div>
+  </li>;
+}
+
 function TotalYearCards({ table, heading, color }: { table: YearTable; heading: string; color: string }) {
   const row = table.rows[0];
-  return <article className="min-w-0 space-y-2">
-    <div className="space-y-1.5"><h3 className="break-words text-base font-semibold leading-snug text-amber-950">{table.title}</h3><p className={`text-xs ${heading}`}>{row.label} · {displayUnit(table.unit)}</p></div>
-    {table.reported ? <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {row.cells.map((cell) => <div key={cell.period} className="clay-panel relative min-w-0 overflow-hidden rounded-2xl p-4">
-        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
-        <p className={`text-xs font-semibold ${heading}`}>{cell.period}</p>
-        <p className="mt-1 break-words text-xl font-bold leading-tight tabular-nums text-amber-950">{formatFactValue(cell.display, table.unit)}</p>
-        <p className="mt-1 min-h-4 text-[11px]">{cell.change ? <Change {...cell.change} /> : <span className="text-amber-900/60">No change shown</span>}</p>
-      </div>)}
-    </div> : <p className="flex min-h-20 items-center justify-center rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900">No reported numeric values. Missing periods are not zero.</p>}
+  return <article className="clay-panel min-w-0 space-y-3 rounded-2xl p-3 sm:p-4">
+    <div className="flex items-start gap-2">
+      <span className="rounded-xl p-2" style={{ color, background: `color-mix(in srgb, ${color} 12%, #fffaf0)` }}><CardIcon label={table.title} unit={table.unit} className="h-4 w-4" /></span>
+      <div className="min-w-0 space-y-1"><h3 className="break-words text-sm font-semibold leading-snug text-amber-950">{table.title}</h3><p className={`text-[11px] ${heading}`}>{row.label} · {displayUnit(table.unit)}</p></div>
+    </div>
+    <ol aria-label={`${table.title} by year`} className="ml-1 min-w-0 space-y-2 border-l-2 border-amber-200 pl-3">
+      {row.cells.map((cell) => <TimelineYear key={cell.period} period={cell.period} color={color}>
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-1 rounded-xl border border-amber-200/70 bg-white/50 p-2">
+          <p className="min-w-0 break-words text-base font-bold leading-tight tabular-nums text-amber-950">{formatFactValue(cell.display, table.unit)}</p>
+          <p className="min-w-0 text-[11px]">{cell.change ? <Change {...cell.change} /> : <span className="text-amber-900/60">No change shown</span>}</p>
+        </div>
+      </TimelineYear>)}
+    </ol>
+    {!table.reported && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">No reported numeric values. Missing periods are not zero.</p>}
   </article>;
 }
 
@@ -74,33 +155,57 @@ function ComparisonCards({ comparison, heading, color }: { comparison: FinanceCo
   const receivedUsed = !!comparison.kind;
   const category = comparison.kind === "schemes" ? "Government Schemes" : undefined;
   const labels = receivedUsed ? { income: "Received", spending: "Used" } : { income: "Income", spending: "Spending" };
-  return <article className="min-w-0 space-y-3">
-    <h3 className="break-words text-base font-semibold text-amber-950">{comparison.title}</h3>
-    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {comparison.cards.map((card) => <div key={card.period} className="clay-panel relative min-w-0 overflow-hidden rounded-2xl p-4">
-        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
-        <h4 className={`w-fit rounded-full border border-amber-200/70 bg-white/70 px-2.5 py-1 text-xs font-bold ${heading}`}>{card.period}</h4>
-        <dl className="mt-3 space-y-2">
+  const reason = comparison.cards[0]?.unavailableReason;
+  const sharedReason = reason && comparison.cards.every((card) => card.unavailableReason === reason) ? reason : undefined;
+  return <article className="clay-panel min-w-0 space-y-3 rounded-2xl p-3 sm:p-4">
+    <div className="flex min-w-0 items-start gap-2">
+      <span className="shrink-0 rounded-xl p-2" style={{ color, background: `color-mix(in srgb, ${color} 12%, #fffaf0)` }}><CardIcon label={comparison.title} unit={comparison.income?.unit ?? comparison.spending?.unit ?? "₹"} className="h-4 w-4" /></span>
+      <h3 className="min-w-0 flex-1 break-words pt-1.5 text-sm font-semibold leading-snug text-amber-950">{comparison.title}</h3>
+      {comparison.kind !== "schemes" && (!!comparison.income?.includes?.length || !!comparison.spending?.includes?.length) && <details className="relative shrink-0" onKeyDown={(event) => {
+        if (event.key === "Escape" && event.currentTarget.open) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}>
+        <summary aria-label={`Sources and heads for ${comparison.title}`} className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-amber-300 bg-amber-100 text-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"><CircleAlert aria-hidden="true" className="h-4 w-4" /></summary>
+        <div className="absolute right-0 z-20 mt-2 w-[min(24rem,70vw)] space-y-3 rounded-2xl border border-amber-200 bg-[#fffaf0] p-3 shadow-clay-dialog">
+          <SourcePills kind={receivedUsed ? "received" : "income"} items={comparison.income?.includes} />
+          <SourcePills kind={receivedUsed ? "used" : "spending"} items={comparison.spending?.includes} />
+        </div>
+      </details>}
+    </div>
+    <div aria-hidden="true" className="ml-[18px] hidden min-w-0 grid-cols-[3.5rem_minmax(0,1fr)] items-end gap-2 text-[11px] font-medium sm:grid">
+      <span className="text-amber-900">Year</span>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)] gap-2 px-2">
+        {(["income", "spending"] as const).map((kind) => {
+          const Icon = kind === "income" ? ArrowDownLeft : ArrowUpRight;
+          return <span key={kind} className={`flex min-w-0 items-start gap-1 px-1.5 ${kind === "income" ? "text-emerald-900" : "text-orange-900"}`}><Icon className="mt-0.5 h-3 w-3 shrink-0" /><span>{labels[kind]}{comparison[kind]?.unit && ` · ${displayUnit(comparison[kind].unit, category)}`}</span></span>;
+        })}
+        <span className="pl-2 text-amber-900">{receivedUsed ? "Used as % of received" : "Spending as % of income"}</span>
+      </div>
+    </div>
+    <ol aria-label={`${comparison.title} by year`} className="ml-1 min-w-0 space-y-2 border-l-2 border-amber-200 pl-3">
+      {comparison.cards.map((card) => <TimelineYear key={card.period} period={card.period} color={color}>
+        <dl className="grid min-w-0 grid-cols-2 gap-2 rounded-xl border border-amber-200/70 bg-white/50 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
           {(["income", "spending"] as const).map((kind) => {
             const Icon = kind === "income" ? ArrowDownLeft : ArrowUpRight;
             const tone = kind === "income" ? "border-emerald-200/70 bg-emerald-50/80 text-emerald-950" : "border-orange-200/70 bg-orange-50/80 text-orange-950";
-            return <div key={kind} className={`min-w-0 rounded-xl border p-2.5 ${tone}`}>
-              <dt className="flex items-start gap-1 text-[11px] font-medium"><Icon aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" /><span>{labels[kind]}{comparison[kind]?.unit && ` · ${displayUnit(comparison[kind].unit, category)}`}</span></dt>
-              <dd className="mt-1 break-words text-lg font-bold leading-tight tabular-nums">{formatFactValue(card[kind]?.display ?? "-", comparison[kind]?.unit ?? "", category)}{card[kind]?.change && <Change {...card[kind].change} />}</dd>
+            return <div key={kind} className={`min-w-0 rounded-lg border p-1.5 ${tone}`}>
+              <dt className="flex flex-wrap items-start gap-1 text-[11px] font-medium sm:sr-only"><Icon aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{labels[kind]}{comparison[kind]?.unit && ` · ${displayUnit(comparison[kind].unit, category)}`}</span></dt>
+              <dd className="mt-1 break-words text-sm font-bold leading-tight tabular-nums sm:mt-0">{formatFactValue(card[kind]?.display ?? "-", comparison[kind]?.unit ?? "", category)}{card[kind]?.change && <Change {...card[kind].change} />}</dd>
             </div>;
           })}
-          <div className="rounded-xl border border-amber-200/70 bg-white/70 p-2.5">
-            <dt className="text-[11px] font-medium text-amber-900">{receivedUsed ? "Used as % of received" : "Spending as % of income"}</dt>
-            <dd className={`mt-1 text-xl font-bold tabular-nums ${heading}`}>{card.percentage === undefined ? "Unavailable" : `${card.percentage.toFixed(1)}%`}</dd>
+          <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 border-t border-amber-200/70 pt-1.5 sm:col-span-1 sm:block sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
+            <dt className="text-[11px] font-medium text-amber-900 sm:sr-only">{receivedUsed ? "Used as % of received" : "Spending as % of income"}</dt>
+            <dd className={`break-words text-sm font-bold tabular-nums ${heading}`}>{card.percentage === undefined ? "Unavailable" : `${card.percentage.toFixed(1)}%`}</dd>
           </div>
         </dl>
-        {card.unavailableReason && <p className="mt-2 text-[11px] leading-relaxed text-amber-900">{card.unavailableReason}</p>}
-      </div>)}
-    </div>
-    {comparison.kind !== "schemes" && (!!comparison.income?.includes?.length || !!comparison.spending?.includes?.length) && <div className="space-y-2 rounded-2xl border border-amber-200/70 bg-white/40 p-3">
-      <SourcePills kind={receivedUsed ? "received" : "income"} items={comparison.income?.includes} />
-      <SourcePills kind={receivedUsed ? "used" : "spending"} items={comparison.spending?.includes} />
-    </div>}
+        {card.unavailableReason && !sharedReason && <p className="mt-1 text-[11px] leading-snug text-amber-900">{card.unavailableReason}</p>}
+      </TimelineYear>)}
+    </ol>
+    {sharedReason && <p className="text-[11px] leading-snug text-amber-900">{sharedReason}</p>}
   </article>;
 }
 
@@ -160,14 +265,13 @@ function byBodyType(tables: Tbl[]): { group?: string; tables: Tbl[] }[] {
   })).filter((part) => part.tables.length);
 }
 
-export function FactsheetSummary({ tables, counts = {}, theme, category, title = "Factsheet" }: { tables: Tbl[]; counts?: Counts; theme: Theme; category?: string; title?: string }) {
+export function FactsheetSummary({ tables, counts = {}, theme, categories, title = "Factsheet" }: { tables: Tbl[]; counts?: Counts; theme: Theme; categories?: string[]; title?: string }) {
   const colors = theme.colors ?? DEFAULT_COLORS;
-  const showAll = !category || category === "All";
   let position = 0;
   return <div className="min-w-0 space-y-6">
     {byBodyType(tables).flatMap(({ group, tables: partTables }) => {
       const all = buildSections(partTables, counts);
-      return all.filter((section) => showAll || section.category === category).map((section) => {
+      return all.filter((section) => !categories || categories.includes(section.category)).map((section) => {
       const sectionId = position++;
       const index = all.indexOf(section);
       const Icon = CATEGORY_ICONS[section.category];
@@ -185,13 +289,12 @@ export function FactsheetSummary({ tables, counts = {}, theme, category, title =
           subsections={categorySubsections(section.category, sourceTables)}
           icon={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><Icon aria-hidden="true" className="h-5 w-5" /></span>}
           actions={<>
-            <FormViewButton title={label} refs={formRefs(sourceTables)} />
-            {(section.comparisons.length > 0 || section.yearTables.some((table) => table.totalOnly)) && <XlsDownloadButton tables={sourceTables} counts={counts} title={title} label={label} />}
+            {(section.comparisons.length > 0 || section.yearTables.some((table) => table.totalOnly)) && <XlsDownloadButton tables={sourceTables} counts={counts} title={title} label={label} theme={theme} />}
           </>}
         />
-        {section.comparisons.map((comparison) => <ComparisonCards key={comparison.id} comparison={comparison} heading={theme.heading} color={color} />)}
-        {section.groups.map((cardGroup, offset) => <CardSet key={cardGroup.id} group={cardGroup} colors={colors} heading={theme.heading} offset={index + offset} />)}
-        {section.yearTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.yearTables.map((table) => table.totalOnly ? <TotalYearCards key={table.id} table={table} heading={theme.heading} color={color} /> : <YearTableView key={table.id} table={table} heading={theme.heading} />)}</div>}
+        {section.comparisons.length > 0 && <div role="group" aria-label="Yearly comparisons" className={`grid min-w-0 grid-cols-1 items-start gap-4 ${section.comparisons.length > 1 ? "lg:grid-cols-2" : ""}`}>{section.comparisons.map((comparison) => <ComparisonCards key={comparison.id} comparison={comparison} heading={theme.heading} color={color} />)}</div>}
+        {section.groups.length > 0 && <SectionCards groups={section.groups} colors={colors} heading={theme.heading} offset={index} />}
+        {section.yearTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">{section.yearTables.map((table) => <div key={table.id} className={`min-w-0 ${table.totalOnly && section.yearTables.filter((item) => item.totalOnly).length > 1 ? "" : "col-span-full"}`}>{table.totalOnly ? <TotalYearCards table={table} heading={theme.heading} color={color} /> : <YearTableView table={table} heading={theme.heading} />}</div>)}</div>}
         {section.answerTables.length > 0 && <div className="grid min-w-0 grid-cols-1 items-start gap-4">{section.answerTables.map((table) => <AnswerTableView key={table.id} table={table} />)}</div>}
         {empty && <p className="rounded-xl bg-amber-50 p-4 text-center text-sm text-amber-900">No reported values for this section yet. Missing values are not zero.</p>}
       </section>;

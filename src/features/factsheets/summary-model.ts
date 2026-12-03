@@ -1,4 +1,4 @@
-import { buildPresentation, observation, sumMetrics, type Metric } from "./presentation";
+import { buildPresentation, observation, sumMetrics, type Metric, type Observation } from "./presentation";
 import { CATS, type Cat, type Tbl } from "./model";
 import type { Counts } from "@/lib/domain/numbers";
 import { MONEY_SCALE } from "@/lib/domain/currency";
@@ -6,12 +6,14 @@ import { MONEY_SCALE } from "@/lib/domain/currency";
 // Every indicator is shown in exactly one way, chosen by its kind:
 //  - Yes / No answers  -> small answer table, one column per year
 //  - yearly numbers    -> year table with arrows and change on the previous year
+//  - population       -> one card with total, male and female counts
 //  - all other numbers -> cards (a total card plus part cards with a share-of-total ring)
 export type CardModel = {
   id: string; label: string; unit: string; display: string; period?: string;
+  population?: { male: string; female: string; maleShare?: number; femaleShare?: number };
   ring?: { pct: number; label: string }; total: boolean; text: boolean;
 };
-export type CardGroup = { id: string; title: string; cards: CardModel[] };
+export type CardGroup = { id: string; title: string; cards: CardModel[]; population?: boolean };
 export type Change = { up: boolean; text?: string };
 export type YearCell = { period: string; display: string; change?: Change };
 export type YearRow = { id: string; label: string; context?: string; total: boolean; cells: YearCell[] };
@@ -113,8 +115,8 @@ function grantComparisons(metrics: Metric[], tables: Map<string, Tbl>, displayMe
       const years = [...new Set(scope.flatMap((metric) => metric.observations.map((item) => item.period)))].sort();
       const reference = scope[0] ?? group[0];
       const heads = displayMetrics.filter((metric) => tableOf(metric) === id && MONEY_SCALE[metric.unit] && (!commission || metric.label.startsWith(`${commission} `)));
-      const receivedHeads = heads.filter((metric) => metric.dimension === "received" && (metric.label === "Others total" || !isTotalLabel(metric.label)));
-      const usedHeads = heads.filter((metric) => (metric.dimension === "used" || !metric.dimension && /^व्यय(?:\s*\/|$)/.test(metric.context ?? "")) && (metric.label === "Others total" || !/\b(?:sub-?total|total)\b|योग|कुल/i.test(metric.label)));
+      const receivedHeads = heads.filter((metric) => metric.dimension === "received" && (metric.itemTotal || !isTotalLabel(metric.label)));
+      const usedHeads = heads.filter((metric) => (metric.dimension === "used" || !metric.dimension && /^व्यय(?:\s*\/|$)/.test(metric.context ?? "")) && (metric.itemTotal || !/\b(?:sub-?total|total)\b|योग|कुल/i.test(metric.label)));
       return comparisonCards({
         id: `${id}:${commission}`, title: commission ? `${commission === "SFC" ? "State" : "Central"} Finance Commission grants` : table.title,
         kind: "grants",
@@ -165,6 +167,42 @@ function isAnswerMetric(metric: Metric) {
 }
 
 const numeric = (metric: Metric) => metric.observations.filter((item) => item.value !== undefined);
+const isPopulation = (metric: Metric) => metric.category === "Demography & Profile" && metric.unit === "Number" && /population|जनसंख्या/i.test(`${metric.label} ${metric.context ?? ""}`);
+const populationPeriod = (period: string) => GENERIC_PERIOD.test(period) ? undefined : period.replace(/^Information\s*/i, "").trim() || undefined;
+
+function populationBreakdown(male: Observation | undefined, female: Observation | undefined, total: Observation | undefined): NonNullable<CardModel["population"]> {
+  const share = (part: Observation | undefined) => {
+    if (part?.value === undefined || total?.value === undefined || total.value <= 0 || part.value < 0 || part.value > total.value) return;
+    if (!Number.isFinite(part.value) || !Number.isFinite(total.value)) return;
+    const period = (item: Observation) => item.period.replace(/^(male|female|total)\b/i, "").trim();
+    if (period(part) !== period(total)) return;
+    if (part.coverage !== total.coverage || total.coverage && !/^([1-9]\d*)\/\1$/.test(total.coverage)) return;
+    return part.value / total.value * 100;
+  };
+  const maleShare = share(male), femaleShare = share(female);
+  return {
+    male: male?.display ?? "Not reported", female: female?.display ?? "Not reported",
+    ...(maleShare === undefined ? {} : { maleShare }), ...(femaleShare === undefined ? {} : { femaleShare }),
+  };
+}
+
+function populationRows(group: Metric[]): CardModel[] | undefined {
+  if (!group.length || !group.every(isPopulation)) return;
+  const parts = group.map((metric) => ({ metric, match: /^(?:(SC|ST|OBC)\s*[-–—]\s*)?(male|female|total)$/i.exec(metric.label) }));
+  if (parts.some((part) => !part.match) || new Set(parts.map((part) => part.match![1]?.toUpperCase())).size !== 1) return;
+  const byPart = new Map(parts.map((part) => [part.match![2].toLowerCase(), part.metric]));
+  if (byPart.size !== parts.length || !byPart.has("male") && !byPart.has("female")) return;
+  const first = group[0], family = parts[0].match![1]?.toUpperCase();
+  const periods = [...new Set(group.flatMap((metric) => metric.observations.map((item) => item.period)))];
+  return periods.map((period) => {
+    const part = (name: string) => byPart.get(name)?.observations.find((item) => item.period === period);
+    return {
+      id: `${first.id}:population:${period}`, label: family ? `${family} population` : "Total population",
+      unit: first.unit, display: part("total")?.display ?? "Not reported", period: populationPeriod(period),
+      population: populationBreakdown(part("male"), part("female"), part("total")), total: true, text: false,
+    };
+  });
+}
 
 function yearChange(metric: Metric, period: string): Change | undefined {
   const current = metric.observations.find((item) => item.period === period)?.value;
@@ -175,6 +213,8 @@ function yearChange(metric: Metric, period: string): Change | undefined {
 }
 
 function cardsFor(group: Metric[]): CardModel[] {
+  const population = populationRows(group);
+  if (population) return population;
   const base = new Map<string, number>();
   for (const metric of group) {
     const values = numeric(metric);
@@ -187,6 +227,19 @@ function cardsFor(group: Metric[]): CardModel[] {
     const values = numeric(metric);
     const named = /population|जनसंख्या/i.test(metric.context ?? "") ? metric.label.replace(/^(.*?)[\s–—-]*total$/i, (_, prefix: string) => `${prefix.trim() ? `${prefix.trim()} – ` : ""}Total population`) : metric.label;
     const heading = `${named}${metric.dimension ? ` (${metric.dimension})` : ""}`;
+    if (isPopulation(metric) && metric.observations.some((item) => /^(male|female)(?:\s|$)/i.test(item.period))) {
+      const part = (name: string) => metric.observations.find((item) => new RegExp(`^${name}(?:\\s|$)`, "i").test(item.period));
+      const whole = part("total");
+      cards.push({
+        id: metric.id, label: heading, unit: metric.unit, display: whole?.display ?? "Not reported",
+        period: whole ? populationPeriod(whole.period.replace(/^total\s*/i, "")) : undefined,
+        population: populationBreakdown(part("male"), part("female"), whole), total: true, text: false,
+      });
+      for (const item of values.filter((item) => !/^(male|female|total)(?:\s|$)/i.test(item.period))) {
+        cards.push({ id: `${metric.id}:${item.period}`, label: `${heading} · ${item.period}`, unit: metric.unit, display: item.display, total: false, text: false });
+      }
+      continue;
+    }
     if (!values.length) {
       const text = metric.observations.find((item) => item.state === "value" && !parseAnswer(item.display));
       if (text) cards.push({ id: metric.id, label: heading, unit: metric.unit, display: text.display, period: GENERIC_PERIOD.test(text.period) ? undefined : text.period, total: false, text: true });
@@ -253,13 +306,30 @@ export function buildSections(tables: Tbl[], counts: Counts = {}): CategorySecti
         })),
       }];
     });
-    const groups = [...cardGroups].map(([id, group]): CardGroup => ({
-      id, title: group[0].context || byId.get(tableOf(group[0]))?.title || "", cards: cardsFor(group),
-    })).filter((group) => group.cards.length > 0);
+    const groups: CardGroup[] = [];
+    const populations = new Map<string, CardGroup>();
+    for (const [id, group] of cardGroups) {
+      const people = group.filter(isPopulation);
+      if (people.length) {
+        const tableId = tableOf(people[0]);
+        let population = populations.get(tableId);
+        if (!population) {
+          population = { id: `${tableId}:population`, title: "", cards: [], population: true };
+          populations.set(tableId, population);
+          groups.push(population);
+        }
+        population.cards.push(...cardsFor(people));
+      }
+      const other = group.filter((metric) => !isPopulation(metric));
+      if (other.length) {
+        const cards = cardsFor(other);
+        if (cards.length) groups.push({ id, title: other[0].context || byId.get(tableOf(other[0]))?.title || "", cards });
+      }
+    }
 
     const indicators = new Set(inCategory.map((metric) => metric.indicatorId));
     const reported = new Set(inCategory.filter((metric) => metric.observations.some((item) => item.state === "value")).map((metric) => metric.indicatorId));
-    return [{ category, categories: [category], groups, yearTables, answerTables, comparisons: grants ? grantComparisons(sourceMetrics.filter((metric) => metric.category === category), byId, inCategory) : schemes ? schemeComparisons(inCategory, byId) : [], indicators: indicators.size, reported: reported.size }];
+    return [{ category, categories: [category], groups: groups.filter((group) => group.cards.length > 0), yearTables, answerTables, comparisons: grants ? grantComparisons(sourceMetrics.filter((metric) => metric.category === category), byId, inCategory) : schemes ? schemeComparisons(inCategory, byId) : [], indicators: indicators.size, reported: reported.size }];
   });
   return mergeFinance(sections);
 }
