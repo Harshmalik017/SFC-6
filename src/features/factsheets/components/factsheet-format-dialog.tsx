@@ -12,10 +12,13 @@ import { FactsheetPdfButton } from "./factsheet-pdf-button";
 import { getLevel, type Tbl } from "../model";
 import { demoTables } from "../demo";
 import type { FactsheetFormat } from "../formats";
+import { factsheetTranslator, type FactsheetLanguage } from "../language";
+import { FactsheetLanguageProvider, FactsheetLanguageSwitch } from "./factsheet-language";
 
 export function FactsheetFormatDialog({ format, onClose }: { format: FactsheetFormat; onClose: () => void }) {
   const [tables, setTables] = useState<Tbl[]>();
   const [demo, setDemo] = useState(true);
+  const [language, setLanguage] = useState<FactsheetLanguage>("en");
   const [error, setError] = useState<ApiFailure>();
   const [attempt, setAttempt] = useState(0);
   const level = getLevel(format.levelSlug)!;
@@ -42,12 +45,13 @@ export function FactsheetFormatDialog({ format, onClose }: { format: FactsheetFo
     return () => controller.abort();
   }, [format.id, attempt]);
   const loading = !tables && !error;
-  const headerActions = shown && <label className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-amber-200 bg-white/70 px-3 py-1.5 text-xs font-semibold text-amber-950"><input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} className="h-4 w-4 accent-orange-600" />Fill with demo data (illustrative, for layout testing)</label>;
-  return <Dialog title={format.title} loading={loading} icon={<LevelIcon k={level.icon} className="h-6 w-6" />} headerActions={headerActions} heading={<Badge className={theme.pill}>{format.view === "urban" ? "Urban" : "Rural"}</Badge>} headerClass={theme.card} closeLabel="Close factsheet format" onClose={onClose}>
+  const text = factsheetTranslator(tables ?? [], language);
+  const headerActions = <><FactsheetLanguageSwitch language={language} onChange={setLanguage} />{shown && <label className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-amber-200 bg-white/70 px-3 py-1.5 text-xs font-semibold text-amber-950"><input type="checkbox" checked={demo} onChange={(event) => setDemo(event.target.checked)} className="h-4 w-4 accent-orange-600" />{text("Fill with demo data (illustrative, for layout testing)")}</label>}</>;
+  return <FactsheetLanguageProvider language={language} tables={shown ?? []}><Dialog title={text(format.title)} loading={loading} icon={<LevelIcon k={level.icon} className="h-6 w-6" />} headerActions={headerActions} heading={<Badge className={theme.pill}>{text(format.view === "urban" ? "Urban" : "Rural")}</Badge>} headerClass={theme.card} closeLabel={text("Close factsheet format")} onClose={onClose}>
     {error && <RealtimeApiNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />}
     {loading && <LoadingIndicator message="Loading factsheet format..." />}
     {shown && <>
       <CatFilter key={String(demo)} title={format.documentTitle} tables={shown} sections={factsheetSections(shown, theme)} theme={theme} actions={<FactsheetPdfButton title={`${format.documentTitle} (Format)`} levelLabel={level.label} levelSlug={level.slug} view={format.view} tables={shown} counts={{}} label="Generate PDF" />} />
     </>}
-  </Dialog>;
+  </Dialog></FactsheetLanguageProvider>;
 }

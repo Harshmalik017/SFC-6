@@ -1,6 +1,5 @@
 import { FACTSHEET_YEARS, nr, type Cat, type Tbl } from "./model";
 
-const AUDIT: Cat = "Audit & Governance";
 const AUDIT_ROW = /audit|compliance\s*\/\s*disposal|complied|settled/i;
 const YES_NO = "Yes / No";
 
@@ -52,5 +51,5 @@ function auditLabel(label: string, table: Tbl) {
 export function auditTable(table: Tbl): Tbl[] {
   if (!/-form-1$/.test(table.id)) return [];
   const picked = table.rows.flatMap((row, index) => AUDIT_ROW.test(nr(row).l) ? [index] : []);
-  return pivotByYear(table, picked, { id: "audit", title: "Audit status by year", cat: AUDIT, unit: YES_NO, relabel: (label) => auditLabel(label, table) });
+  return pivotByYear(table, picked, { id: "audit", title: "Audit status by year", cat: "Demography & Profile", unit: YES_NO, relabel: (label) => auditLabel(label, table) });
 }

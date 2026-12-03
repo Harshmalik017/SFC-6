@@ -6,6 +6,7 @@ import type { Cat, Row, Tbl } from "./model";
 import type { PrapatraEntityData, PrapatraForm, PrapatraItem, PrapatraUnit } from "../../lib/api/prapatra-types";
 import { reportingYears } from "./presentation";
 import { auditTable } from "./reclassify";
+import { formTranslations } from "./language";
 
 const categories: Record<EntityId, Cat[]> = {
   "gram-panchayat": ["Demography & Profile", "Revenue & Receipts", "Revenue & Receipts", "Expenditure & Utilisation", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities", "Assets", "Grants (SFC / CFC)", "Grants (SFC / CFC)", "Dues"],
@@ -53,6 +54,7 @@ export function formTable(type: EntityId, form: PrapatraForm, preview = false): 
     id: `${type}-form-${form.formNo}`,
     title: `Form ${form.formNo}: ${form.title || form.titleHi}`,
     formHeading: { en: form.title, hi: form.titleHi },
+    translations: formTranslations(form),
     cat: formCategory(type, form.formNo),
     src: `SFC Prapatra API / ${ENTITY_DOMAINS[type].label} / Form ${form.formNo}`,
     sourceLabel: formSourceLabel(type, [form.formNo]),

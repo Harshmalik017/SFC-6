@@ -1,4 +1,6 @@
 import type { Tbl } from "./model";
+import type { PrapatraLanguage } from "@/lib/api/prapatra-types";
+import { factsheetTranslator } from "./language";
 
 export const CATEGORY_LABELS: Record<string, string> = {
   "Demography & Profile": "Population and basic details / जनसंख्या एवं सामान्य सूचना",
@@ -20,7 +22,12 @@ export const CATEGORY_LABELS: Record<string, string> = {
 export type FormHeading = { en?: string; hi?: string };
 
 // "English / हिन्दी" label -> separate parts, so each language can be styled on its own.
-export function categoryTitle(category: string) {
+export function categoryTitle(category: string, tables: Pick<Tbl, "cat" | "formHeading">[] = []) {
+  const headings = categorySubsections(category, tables);
+  if (headings.length) return {
+    en: [...new Set(headings.map((heading) => heading.en).filter(Boolean))].join(" | "),
+    hi: [...new Set(headings.map((heading) => heading.hi).filter(Boolean))].join(" | "),
+  };
   const [en, hi] = (CATEGORY_LABELS[category] ?? category).split(" / ");
   return { en, hi };
 }
@@ -41,11 +48,13 @@ export function categorySubsections(category: string, tables: Pick<Tbl, "cat" | 
   return result;
 }
 
-export function categoryHeading(category: string, tables: Pick<Tbl, "cat" | "formHeading">[]) {
+export function categoryHeading(category: string, tables: Pick<Tbl, "cat" | "formHeading">[], language: PrapatraLanguage = "both") {
   const categories = category === "Income & Spending" ? ["Revenue & Receipts", "Expenditure & Utilisation"] : [category];
   const titles = [...new Set(tables.filter((table) => categories.includes(table.cat)).map((table) =>
-    [...new Set([table.formHeading?.en, table.formHeading?.hi].filter(Boolean))].join(" / "),
+    [...new Set((language === "en" ? [table.formHeading?.en || table.formHeading?.hi] : language === "hi" ? [table.formHeading?.hi || table.formHeading?.en] : [table.formHeading?.en, table.formHeading?.hi]).filter(Boolean))].join(" / "),
   ).filter(Boolean))];
   const label = CATEGORY_LABELS[category] ?? category;
-  return titles.length ? `${category === "Audit & Governance" ? `${label} — ` : ""}${titles.join(" | ")}` : label;
+  if (titles.length) return factsheetTranslator([], language)(titles.join(" | "));
+  const [en, hi] = label.split(" / ");
+  return language === "en" ? en : language === "hi" ? hi || factsheetTranslator([], language)(en) : label;
 }

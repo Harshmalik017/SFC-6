@@ -5,6 +5,7 @@ import type { Counts } from "@/lib/domain/numbers";
 import { installIndicText } from "./pdf-indic-text";
 import { displayUnit, unitForColumn } from "@/lib/domain/currency";
 import { categoryHeading } from "../headings";
+import type { PrapatraLanguage } from "@/lib/api/prapatra-types";
 
 export type Color = [number, number, number];
 export type Palette = { primary: Color; light: Color; text: Color };
@@ -16,6 +17,7 @@ export type FactsheetPdfOptions = {
   tables: Tbl[];
   counts: Counts;
   fonts?: { regular: string; bold: string };
+  language?: PrapatraLanguage;
 };
 
 export const palettes: Record<string, Palette> = {

@@ -5,6 +5,7 @@ import { FileDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingOverlay } from "@/components/shared/loading-overlay";
 import type { FactsheetPdfOptions } from "@/features/factsheets/pdf/factsheet-pdf";
+import { useFactsheetLanguage } from "./factsheet-language";
 
 let fontRequest: Promise<NonNullable<FactsheetPdfOptions["fonts"]>> | undefined;
 function pdfFonts() {
@@ -20,6 +21,7 @@ function pdfFonts() {
 }
 
 export function FactsheetPdfButton({ label = "Generate Factsheet", ...props }: FactsheetPdfOptions & { label?: string }) {
+  const { language, text } = useFactsheetLanguage();
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const busy = useRef(false);
@@ -37,7 +39,7 @@ export function FactsheetPdfButton({ label = "Generate Factsheet", ...props }: F
       // Give the modal a painted frame even when the module and fonts are cached.
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       if (!button.current?.isConnected) return;
-      const doc = createSummaryPdf({ ...props, fonts });
+      const doc = createSummaryPdf({ ...props, language: props.language ?? language, fonts });
       const url = URL.createObjectURL(doc.output("blob"));
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -61,10 +63,10 @@ export function FactsheetPdfButton({ label = "Generate Factsheet", ...props }: F
     <div className="flex flex-col items-end gap-1">
       <Button ref={button} type="button" variant="accent" onClick={downloadPdf} disabled={generating}>
         {generating ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <FileDown aria-hidden="true" className="h-4 w-4" />}
-        {generating ? "Generating PDF…" : label}
+        {text(generating ? "Generating PDF…" : label)}
       </Button>
       {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
-      {generating && <LoadingOverlay message="Generating PDF..." restoreFocus={false} />}
+      {generating && <LoadingOverlay message={text("Generating PDF...")} restoreFocus={false} />}
     </div>
   );
 }

@@ -5,10 +5,11 @@ import { installIndicText } from "./pdf-indic-text";
 import { drawFactsheetCategoryIcon, drawFactsheetIcon, palettes, type FactsheetPdfOptions } from "./factsheet-pdf";
 import { amountForDisplay, displayUnit, formatAmount } from "@/lib/domain/currency";
 import { categoryHeading } from "../headings";
-
-const text = (value: string) => value.replace(/₹/g, "INR ").replace(/[–—−]/g, "-");
+import { factsheetTranslator } from "../language";
 
 export function createSummaryPdf(options: FactsheetPdfOptions) {
+  const localize = factsheetTranslator(options.tables, options.language);
+  const text = (value: string) => localize(value).replace(/₹/g, "INR ").replace(/[–—−]/g, "-");
   const summary = buildPresentation(options.tables, options.counts, true);
   const demo = options.tables.some((table) => table.note?.startsWith("Demo data:"));
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -49,12 +50,13 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
   const pill = (value: string, view: "rural" | "urban", x: number, y: number) => {
     doc.setFont(font, "bold");
     doc.setFontSize(8);
-    const pillWidth = doc.getTextWidth(value) + 15;
+    const label = localize(value);
+    const pillWidth = doc.getTextWidth(label) + 15;
     doc.setFillColor(...palette.primary);
     doc.roundedRect(x - pillWidth, y, pillWidth, 8, 4, 4, "F");
     drawFactsheetIcon(doc, view, x - pillWidth + 3, y + 2, 4, [255, 255, 255]);
     doc.setTextColor(255, 255, 255);
-    doc.text(value, x - pillWidth + 9, y + 5.3);
+    doc.text(label, x - pillWidth + 9, y + 5.3);
   };
   const chart = (panel: SummaryPanel, x: number, y: number, chartWidth: number) => {
     if (panel.kind === "donut") {
@@ -113,12 +115,12 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
       doc.setLineDashPattern([], 0);
     });
   };
-  const panelTitle = (panel: SummaryPanel) => `${panel.title} (${displayUnit(panel.unit, panel.category)})`;
+  const panelTitle = (panel: SummaryPanel) => `${localize(panel.title)} (${localize(displayUnit(panel.unit, panel.category))})`;
   const panelValues = (panel: SummaryPanel) => panel.metrics.map((metric, index) => {
     const item = latestObservation(metric);
-    const value = item ? `${item.period}: ${formatFactValue(item.display, metric.unit, metric.category)}` : "No reported value";
+    const value = item ? `${localize(item.period)}: ${localize(formatFactValue(item.display, metric.unit, metric.category))}` : localize("No reported value");
     const share = panel.kind === "donut" ? ` (${donutSlices(panel)[index].percentage.toFixed(1)}%)` : "";
-    return `${panel.chart ? `${index + 1}. ` : ""}${metric.label} - ${value}${share}${panel.unit === "Source units" ? ` ${displayUnit(metric.unit, metric.category)}` : ""}`;
+    return `${panel.chart ? `${index + 1}. ` : ""}${localize(metric.label)} - ${value}${share}${panel.unit === "Source units" ? ` ${localize(displayUnit(metric.unit, metric.category))}` : ""}`;
   });
   const panelHeight = (panel: SummaryPanel) => Math.max(50, 18 + textHeight(panelTitle(panel), 80, 9, true)
     + (panel.chart ? 28 : 0) + panelValues(panel).reduce((sum, value) => sum + textHeight(value, 86) + 1, 0));
@@ -160,15 +162,15 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
   doc.text(titleLines, margin + 23, 30);
   doc.setFont(font, "normal");
   doc.setFontSize(9);
-  doc.text(`${options.levelLabel} factsheet | ${summary.years.join(", ")}`, margin + 23, 44);
+  doc.text(`${localize(options.levelLabel)} ${options.language === "hi" ? "तथ्यपत्र" : "factsheet"} | ${summary.years.join(", ")}`, margin + 23, 44);
   if (view) pill(view === "urban" ? "Urban" : "Rural", view, width - margin - 5, 17);
   doc.setFontSize(7);
   doc.setTextColor(100, 91, 82);
-  doc.text(`Generated ${new Date().toLocaleDateString("en-IN")}`, width - margin - 5, 48, { align: "right" });
+  doc.text(`${options.language === "hi" ? "तैयार किया गया" : "Generated"} ${new Date().toLocaleDateString("en-IN")}`, width - margin - 5, 48, { align: "right" });
 
   const cardValue = (metric: typeof summary.cards[number]) => {
     const item = latestObservation(metric);
-    return `${formatAmount(item?.display ?? "-", metric.unit, metric.category)} ${displayUnit(metric.unit, metric.category)} | ${item?.period ?? ""}`;
+    return `${localize(formatAmount(item?.display ?? "-", metric.unit, metric.category))} ${localize(displayUnit(metric.unit, metric.category))} | ${localize(item?.period ?? "")}`;
   };
   let cursorY = 58;
   for (let index = 0; index < summary.cards.length; index += 3) {
@@ -184,10 +186,12 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
     cursorY += height + 3;
   }
   doc.setTextColor(...palette.text);
-  cursorY += write(`${summary.represented}/${summary.total} factsheet indicators included. Missing is not zero. [n/N] = reporting coverage.`, margin, cursorY + 2, contentWidth, 8) + 8;
+  cursorY += write(options.language === "hi"
+    ? `${summary.represented}/${summary.total} तथ्यपत्र सूचक शामिल हैं। अनुपलब्ध का अर्थ शून्य नहीं है। [n/N] = रिपोर्टिंग कवरेज।`
+    : `${summary.represented}/${summary.total} factsheet indicators included. Missing is not zero. [n/N] = reporting coverage.`, margin, cursorY + 2, contentWidth, 8) + 8;
   for (const category of [...new Set(summary.panels.map((panel) => panel.category))]) {
     const panels = summary.panels.filter((panel) => panel.category === category);
-    const heading = categoryHeading(category, options.tables);
+    const heading = categoryHeading(category, options.tables, options.language);
     const headingHeight = textHeight(heading, contentWidth - 10, 10, true) + 7;
     const drawHeading = () => {
       doc.setFillColor(...palette.light);
@@ -222,7 +226,7 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
     doc.setDrawColor(...palette.primary); doc.setLineWidth(0.3);
     doc.line(margin, 280, width - margin, 280);
     doc.setTextColor(110, 100, 91); doc.setFont(font, "normal"); doc.setFontSize(7.5);
-    doc.text(`${demo ? "Demo data: illustrative only, not reported figures" : "Reported submissions only"} | ${page} / ${pages}`, margin, 285);
+    doc.text(`${localize(demo ? "Demo data: illustrative only, not reported figures" : "Reported submissions only")} | ${page} / ${pages}`, margin, 285);
   }
   // Keep provenance in metadata without repeating source references on printed pages.
   doc.setProperties({ subject: sources.join("; "), keywords: options.tables.flatMap((table) => table.rows.map((row) => {

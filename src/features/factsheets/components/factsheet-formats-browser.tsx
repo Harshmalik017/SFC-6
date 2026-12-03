@@ -18,7 +18,7 @@ export function FactsheetFormatsBrowser() {
   const selectedFormat = FACTSHEET_FORMATS.find(({ id }) => id === formatId);
   const rows: { title: string; type: EntityId; formats: string[] }[] = [
     { title: "District - Zila Panchayat", type: "jila-panchayat", formats: ["district-urban", "district-rural"] },
-    ...(["kshetra-panchayat", "gram-panchayat", "nagar-nikay"] as const).map((type) => ({ title: type === "kshetra-panchayat" ? "Block - Kshetra Panchayat" : type === "gram-panchayat" ? "Village - Gram Panchayat" : "Individual Nagar Nikay", type, formats: [categoryFormat[type]] })),
+    ...(["kshetra-panchayat", "gram-panchayat", "nagar-nikay"] as const).map((type) => ({ title: type === "kshetra-panchayat" ? "Block - Kshetra Panchayat" : type === "gram-panchayat" ? "Gram Panchayat" : "Urban Local Bodies", type, formats: [categoryFormat[type]] })),
   ];
   return <section className="flex flex-col gap-8">
     <header className="space-y-2"><h1 className="flex items-center gap-2 text-3xl font-bold text-amber-950"><FileStack className="h-7 w-7" aria-hidden="true" />Reports</h1></header>

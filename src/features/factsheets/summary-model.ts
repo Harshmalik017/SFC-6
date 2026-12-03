@@ -5,7 +5,7 @@ import { MONEY_SCALE } from "@/lib/domain/currency";
 
 // Every indicator is shown in exactly one way, chosen by its kind:
 //  - Yes / No answers  -> small answer table, one column per year
-//  - yearly numbers    -> year table with arrows and change on the previous year
+//  - annual numbers    -> year table with arrows and change on the previous year
 //  - population       -> one card with total, male and female counts
 //  - all other numbers -> cards (a total card plus part cards with a share-of-total ring)
 export type CardModel = {
@@ -136,7 +136,7 @@ function mergeFinance(sections: CategorySection[]): CategorySection[] {
   for (const [kind, section] of [["income", income], ["spending", spending]] as const) {
     for (const table of section.yearTables) {
       const id = table.financeKey ?? table.id;
-      const group = groups.get(id) ?? { id, title: table.financeTitle ?? "Yearly income and spending", cards: [] };
+      const group = groups.get(id) ?? { id, title: table.financeTitle ?? "Annual income and spending", cards: [] };
       if (group[kind]) throw new Error(`Multiple ${kind} totals were returned for ${group.title}.`);
       group[kind] = table;
       groups.set(id, group);

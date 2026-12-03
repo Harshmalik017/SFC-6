@@ -14,7 +14,7 @@ export function formatFactValue(value: string, unit: string, category?: string) 
   const parts = /^(.+?)(\s+\[\d+\/\d+\])?$/.exec(value);
   return parts && numericValue(parts[1]) !== undefined ? `${parts[1]}%${parts[2] ?? ""}` : value;
 }
-export type Tbl = { id: string; title: string; formHeading?: { en?: string; hi?: string }; cat: Cat; src: string; sourceLabel?: string; showDataStatus?: boolean; unit: string; cols: string[]; columnKeys?: string[]; rows: Row[]; data?: string[][]; contexts?: string[]; note?: string };
+export type Tbl = { id: string; title: string; formHeading?: { en?: string; hi?: string }; translations?: { en: string; hi: string }[]; cat: Cat; src: string; sourceLabel?: string; showDataStatus?: boolean; unit: string; cols: string[]; columnKeys?: string[]; rows: Row[]; data?: string[][]; contexts?: string[]; note?: string };
 export type View = "rural" | "urban";
 export type Theme = { hero: string; pill: string; accent: string; heading: string; card: string; glow: string; colors?: string[] };
 const DISTRICT_THEME: Theme = { hero: "from-rose-700 via-red-600 to-orange-500", pill: "bg-rose-100 text-rose-950 ring-rose-200", accent: "text-rose-200", heading: "text-rose-800", card: "from-rose-200/25 via-orange-100/45 to-[#fffaf0]", glow: "shadow-rose-500/15", colors: ["#be123c", "#ea580c", "#0f766e", "#7c3aed", "#ca8a04", "#0369a1"] };

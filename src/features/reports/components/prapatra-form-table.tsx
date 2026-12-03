@@ -18,6 +18,7 @@ import type { PrapatraEntityType, PrapatraForm, PrapatraLanguage } from "@/lib/a
 import { formCategory } from "@/features/factsheets/indicators";
 import { cn } from "@/lib/utils";
 import { displayUnit, unitForColumn } from "@/lib/domain/currency";
+import { factsheetTranslator, formTranslations } from "@/features/factsheets/language";
 
 const SHAPE_CAPTIONS = {
   single: ["एकल प्रविष्टियाँ", "Single entries"],
@@ -41,12 +42,13 @@ function BlockTable({
   category?: string;
 }) {
   const { columns } = block;
+  const text = factsheetTranslator([{ translations: formTranslations(form) }], language);
   const groups = headerGroups(columns);
   const hasGroupedColumns = columns.some((column) => column.grouped);
   const keys = headerColumns(form, language).map((column) => column.key);
   const columnLabel = (column: FormTableBlock["columns"][number]) => {
     const unit = unitForColumn(UNIT_LABELS[form.unit], column.key, keys);
-    return <>{column.label}{unit !== UNIT_LABELS[form.unit] && <span className="block text-[11px] font-normal">{displayUnit(unit, category)}</span>}</>;
+    return <>{text(column.label)}{unit !== UNIT_LABELS[form.unit] && <span className="block text-[11px] font-normal">{text(displayUnit(unit, category))}</span>}</>;
   };
   return (
     <div className="space-y-2">
@@ -69,7 +71,7 @@ function BlockTable({
                         colSpan={group.colspan}
                         className="border-b border-r border-white/20 px-2 py-2 text-center text-xs font-semibold"
                       >
-                        {group.label}
+                        {group.label && text(group.label)}
                       </th>
                     ) : (
                       <th scope="col"
@@ -119,7 +121,7 @@ function BlockTable({
                   return (
                     <tr key={`${row.kind}-${position}`} className={cn("border-b border-amber-200/80", isHead ? "bg-amber-100" : "bg-amber-50/80")}>
                       <th scope="colgroup" colSpan={columns.length + 2} className={cn("px-3 py-2 text-left", isHead ? "text-sm font-bold text-amber-950" : "pl-6 text-xs font-semibold text-amber-900/80")}>
-                        {row.text}
+                        {text(row.text)}
                       </th>
                     </tr>
                   );
@@ -136,7 +138,7 @@ function BlockTable({
                   <td className={cn("min-w-[300px] border-r border-amber-100/80 px-3 py-2 align-top text-amber-950", nested && "pl-8")}>
                     <div>{serial && <span className="mr-1 text-amber-900/60">{serial}</span>}{localized(item.labelHi, item.label, language)}</div>
                     {item.description && (
-                      <div className="mt-1 text-xs text-amber-900/60">{item.description}</div>
+                      <div className="mt-1 text-xs text-amber-900/60">{text(item.description)}</div>
                     )}
                   </td>
                   {columns.map((column) => {
@@ -157,7 +159,7 @@ function BlockTable({
                     );
                   })}
                   <td className="px-2 py-2 text-center text-xs text-amber-900/60">
-                    {displayUnit(UNIT_LABELS[item.unit ?? form.unit], category)}
+                    {text(displayUnit(UNIT_LABELS[item.unit ?? form.unit], category))}
                   </td>
                 </tr>
                 );
@@ -185,6 +187,7 @@ export function PrapatraFormTable({
   mode?: "reported" | "schema";
 }) {
   const showValues = mode === "reported";
+  const text = factsheetTranslator([{ translations: formTranslations(form) }], language);
   const category = entityType && formCategory(entityType, form.formNo);
   const blocks = tableBlocks(form, language);
   const keys = headerColumns(form, language).map((column) => column.key);
@@ -193,10 +196,10 @@ export function PrapatraFormTable({
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">Form {form.formNo}</Badge>
-            <Badge variant="outline">{displayUnit(UNIT_LABELS[form.unit], category)}</Badge>
+            <Badge variant="secondary">{text(`Form ${form.formNo}`)}</Badge>
+            <Badge variant="outline">{text(displayUnit(UNIT_LABELS[form.unit], category))}</Badge>
           </div>
-          <CardTitle>{localized(form.titleHi, form.title, language)}</CardTitle>
+          <CardTitle>{text(localized(form.titleHi, form.title, language))}</CardTitle>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {showDownloads && showValues && (

@@ -6,14 +6,16 @@ import type { Theme } from "@/features/factsheets/model";
 import type { Tbl } from "../model";
 import type { Counts } from "@/lib/domain/numbers";
 import { FactsheetSummary } from "./factsheet-summary";
-import { CATEGORY_ICONS, CATEGORY_LABELS } from "./category-meta";
-import { categoryTitle } from "../headings";
+import { CATEGORY_ICONS } from "./category-meta";
+import { categoryHeading, categoryTitle } from "../headings";
 import { SectionHeading } from "./section-heading";
 import { FormViewButton } from "./form-view-button";
 import { formRefs } from "../form-refs";
+import { useFactsheetLanguage } from "./factsheet-language";
 const CI: Record<string, typeof Layers> = CATEGORY_ICONS;
-const categoryLabels: Record<string, string> = CATEGORY_LABELS;
 export function CatFilter({ sections, theme, actions, tables, counts, title }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme; actions?: React.ReactNode; tables?: Tbl[]; counts?: Counts; title?: string }) {
+  const { language, text } = useFactsheetLanguage();
+  const categoryLabel = (category: string) => categoryHeading(category, tables ?? [], language);
   const [selected, setSelected] = useState(() => sections.map((section) => section.cat));
   const dropdown = useRef<HTMLDetailsElement>(null);
   const selectAll = useRef<HTMLInputElement>(null);
@@ -32,7 +34,7 @@ export function CatFilter({ sections, theme, actions, tables, counts, title }: {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="hidden items-center gap-1 text-xs font-medium text-amber-900 sm:flex"><Filter className="h-3.5 w-3.5" />Category</span>
+          <span className="hidden items-center gap-1 text-xs font-medium text-amber-900 sm:flex"><Filter className="h-3.5 w-3.5" />{text("Category")}</span>
           <details ref={dropdown} className="relative w-full min-w-0 max-w-72" onKeyDown={(event) => {
             if (event.key === "Escape" && dropdown.current?.open) {
               event.preventDefault();
@@ -41,15 +43,15 @@ export function CatFilter({ sections, theme, actions, tables, counts, title }: {
               dropdown.current.querySelector("summary")?.focus();
             }
           }}>
-            <summary aria-label="Filter by category" className="clay-inset flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-              <span className="min-w-0 break-words">{all ? "All categories" : selected.length === 1 ? categoryLabels[selected[0]] ?? selected[0] : `${selected.length} categories selected`}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <summary aria-label={text("Filter by category")} className="clay-inset flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+              <span className="min-w-0 break-words">{all ? text("All categories") : selected.length === 1 ? categoryLabel(selected[0]) : text(`${selected.length} categories selected`)}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
             </summary>
             <fieldset className="absolute z-30 mt-2 max-h-80 w-full overflow-y-auto overscroll-contain rounded-2xl border border-orange-200 bg-[#fffaf0] p-2 shadow-clay-dialog">
-              <legend className="sr-only">Visible categories</legend>
-              <label className="flex cursor-pointer items-center gap-2 border-b border-amber-200 p-2 text-sm font-semibold"><input ref={selectAll} type="checkbox" checked={all} onChange={(event) => setSelected(event.target.checked ? sections.map((section) => section.cat) : [])} className="h-4 w-4 shrink-0 accent-orange-600" />All categories</label>
+              <legend className="sr-only">{text("Visible categories")}</legend>
+              <label className="flex cursor-pointer items-center gap-2 border-b border-amber-200 p-2 text-sm font-semibold"><input ref={selectAll} type="checkbox" checked={all} onChange={(event) => setSelected(event.target.checked ? sections.map((section) => section.cat) : [])} className="h-4 w-4 shrink-0 accent-orange-600" />{text("All categories")}</label>
               {sections.map((section) => <label key={section.cat} className="flex cursor-pointer items-start gap-2 rounded-xl p-2 text-sm hover:bg-orange-50">
                 <input type="checkbox" checked={selected.includes(section.cat)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, section.cat] : current.filter((cat) => cat !== section.cat))} className="mt-0.5 h-4 w-4 shrink-0 accent-orange-600" />
-                <span className="min-w-0 break-words">{categoryLabels[section.cat] ?? section.cat}</span>
+                <span className="min-w-0 break-words">{categoryLabel(section.cat)}</span>
               </label>)}
             </fieldset>
           </details>
@@ -59,7 +61,7 @@ export function CatFilter({ sections, theme, actions, tables, counts, title }: {
           {actions}
         </div>
       </div>
-      {!selected.length && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">No categories selected. Choose categories to display.</p>}
+      {!selected.length && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{text("No categories selected. Choose categories to display.")}</p>}
       {tables && <FactsheetSummary tables={tables} counts={counts} theme={theme} categories={selected} title={title} />}
       {!tables && <div className="min-w-0 rounded-2xl border border-amber-200 bg-white/40 p-3 sm:p-5">
       <h2 className="text-lg font-bold tracking-tight text-amber-950">Indicator values and reporting years</h2>
