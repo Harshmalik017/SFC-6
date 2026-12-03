@@ -2,6 +2,7 @@
 
 ## State factsheet removal
 - Removed the State factsheet from Home and Reports: State summary loader/service/API route, State level and roll-up tables, State formats and location-count helper.
+- Removed the "Factsheet formats" heading and the "What the forms cover" table from Reports.
 
 ## Factsheet cleanup and loading
 - Removed verified-unused scope helpers, types, exports, KPI/check metadata, superseded template generators and unreachable factsheet presentation options.
