@@ -84,7 +84,7 @@ function schemeComparisons(metrics: Metric[], tables: Map<string, Tbl>): Finance
     const incomeAndExpense = group.some((metric) => metric.dimension === "income" || metric.dimension === "expense");
     if (hasReceivedUsed && incomeAndExpense) throw new Error("A scheme mixes incompatible reporting dimensions.");
     const received = group.find((metric) => metric.dimension === (incomeAndExpense ? "income" : "received"))
-      ?? (/nagar-nikay-form-6$/.test(table.id) ? group.find((metric) => !metric.dimension) : undefined);
+      ?? group.find((metric) => !metric.dimension);
     const used = group.find((metric) => metric.dimension === (incomeAndExpense ? "expense" : "used"));
     const years = [...new Set(group.flatMap((metric) => metric.observations.map((item) => item.period)))].sort();
     return comparisonCards({

@@ -629,6 +629,43 @@ test("PDF exports select one form language and keep all formats readable with Hi
   }
 });
 
+test("Reports formats and every summary PDF use rounded icon-led cards", async () => {
+  const { FactsheetFormatsBrowser } = loadTs("src/features/factsheets/components/factsheet-formats-browser.tsx");
+  const html = renderToStaticMarkup(createElement(FactsheetFormatsBrowser));
+  assert.equal((html.match(/rounded-\[24px\]/g) ?? []).length, 4);
+  assert.equal((html.match(/<h2\b/g) ?? []).length, 4);
+  for (const tint of ["from-rose-200/25", "from-lime-200/30", "from-sky-200/25", "from-violet-200/25"]) {
+    assert.ok(html.includes(tint), `format cards should include ${tint}`);
+  }
+
+  const roundedRects = [];
+  const originalRoundedRect = new jsPDF().roundedRect;
+  jsPDF.API.roundedRect = function (...args) {
+    roundedRects.push(args);
+    return originalRoundedRect.apply(this, args);
+  };
+  try {
+    for (const format of FACTSHEET_FORMATS) {
+      const { level, tables } = await loadFactsheetFormat(format);
+      const firstCall = roundedRects.length;
+      createSummaryPdf({
+        title: format.documentTitle,
+        levelLabel: level.label,
+        levelSlug: level.slug,
+        view: format.view,
+        tables: demoTables(tables),
+        counts: {},
+        fonts,
+      });
+      const calls = roundedRects.slice(firstCall);
+      assert.ok(calls.some((args) => args[2] > 50 && args[4] === 4 && args[5] === 4), `${format.id}: rounded cards`);
+      assert.ok(calls.some((args) => args[2] === 7 && args[3] === 7 && args[4] === 2.5 && args[5] === 2.5), `${format.id}: icon badges`);
+    }
+  } finally {
+    delete jsPDF.API.roundedRect;
+  }
+});
+
 test("Other items become one total per source group without mixing units, sections or incomplete cohorts", () => {
   const table = {
     ...base, id: "other-items", cat: "Government Schemes",
@@ -1061,6 +1098,56 @@ test("PDFs retain financial breakdown figures but keep source references out of 
     assert.match(doc.output(), /INTERNAL_REFERENCE_TOKEN/);
   } finally {
     jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1);
+  }
+});
+
+test("summary PDF card values align inside their rows without overlapping comparison ratios or repeating table titles", () => {
+  const aligned = [];
+  const shapes = [];
+  const drawn = [];
+  const originalRoundedRect = new jsPDF().roundedRect;
+  const event = ["preProcessText", (payload) => {
+    const text = payload.text.flat().join(" ");
+    drawn.push(text);
+    if (text.includes("120")) aligned.push({ text, x: payload.x, options: payload.options });
+  }];
+  jsPDF.API.roundedRect = function (...args) {
+    shapes.push(args);
+    return originalRoundedRect.apply(this, args);
+  };
+  jsPDF.API.events.push(event);
+  try {
+    const income = { ...base, rows: ["Grand total"], data: [["120", "90", "0"]] };
+    const spending = { ...base, id: "gram-panchayat-form-4", title: "Spending", cat: "Expenditure & Utilisation", rows: ["Grand total"], data: [["100", "95", "0"]] };
+    const staffing = { ...base, id: "staff", title: "Staffing", cat: "Human Resources", unit: "Number", rows: ["Employees"], data: [["120", "90", "0"]] };
+    createSummaryPdf({ title: "Alignment test", levelLabel: "GP", levelSlug: "gram-panchayat", tables: [income, spending, staffing], counts: {} });
+
+    assert.ok(aligned.some((call) => call.options?.align === "right" && call.x > 80), `numeric values should be anchored at the row's right edge: ${JSON.stringify(aligned.slice(0, 20))}`);
+    const ratioBands = shapes.filter(([, , shapeWidth, shapeHeight]) => shapeWidth > 80 && shapeWidth < 90 && shapeHeight === 8);
+    assert.ok(ratioBands.length > 0, "finance comparisons should keep their percentage band");
+    for (const [ratioX, ratioY] of ratioBands) {
+      const panels = shapes.filter(([x, y, shapeWidth, shapeHeight]) =>
+        (Math.abs(y + shapeHeight + 2 - ratioY) < 0.01)
+        && (Math.abs(x - ratioX) < 0.01 || (x > ratioX + 40 && x < ratioX + 50))
+        && shapeWidth > 35 && shapeWidth < 50 && shapeHeight >= 17);
+      assert.equal(panels.length, 2, "both amount panels should end before the percentage band");
+    }
+
+    const audit = {
+      ...base,
+      id: "audit",
+      title: "Audit status",
+      cat: "Audit & Governance",
+      unit: "Yes / No",
+      rows: [["Accounts audited", "Yes / No"]],
+      data: [["Yes", "No", "Yes"]],
+    };
+    createSummaryPdf({ title: "Audit test", levelLabel: "GP", levelSlug: "gram-panchayat", tables: [audit], counts: {} });
+    const rendered = drawn.join(" ");
+    assert.equal(rendered.match(/Audit status/g)?.length, 1, "the table title should appear once, not again in each card");
+  } finally {
+    jsPDF.API.events.splice(jsPDF.API.events.indexOf(event), 1);
+    delete jsPDF.API.roundedRect;
   }
 });
 

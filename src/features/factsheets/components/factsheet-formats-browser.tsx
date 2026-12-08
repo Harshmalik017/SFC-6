@@ -22,16 +22,28 @@ export function FactsheetFormatsBrowser() {
   ];
   return <section className="flex flex-col gap-8">
     <header className="space-y-2"><h1 className="flex items-center gap-2 text-3xl font-bold text-amber-950"><FileStack className="h-7 w-7" aria-hidden="true" />Reports</h1></header>
-    <Card><CardContent className="pt-5">
-      <ul aria-label="Factsheet formats" className="divide-y divide-amber-200/70">{rows.map((row) => {
+    <ul aria-label="Factsheet formats" className="grid grid-cols-1 gap-4 lg:grid-cols-2">{rows.map((row) => {
         const level = getLevel(row.type)!;
-        return <li key={row.title} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-          <span className="flex min-w-0 flex-1 basis-56 items-center gap-3"><LevelIcon k={level.icon} className="h-6 w-6 shrink-0" /><span className="min-w-0 break-words font-semibold text-amber-950">{row.title}</span></span>
-          <Badge className={level.theme?.pill}>{ENTITY_DOMAINS[row.type].formCount} forms</Badge>
-          <span className="flex flex-wrap items-center gap-2">{row.formats.map((id) => <Button key={id} variant="outline" size="sm" onClick={() => setFormatId(id)}><BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" /><span>{row.formats.length > 1 ? id.endsWith("urban") ? "Urban Factsheet" : "Rural Factsheet" : "Factsheet"}</span></Button>)}</span>
+        return <li key={row.title} className="min-w-0">
+          <Card className={`h-full rounded-[24px] border-amber-200/75 bg-gradient-to-br ${level.theme?.card ?? "from-orange-200/25 via-amber-100/45 to-[#fffaf0]"} shadow-clay-card`}>
+            <CardContent className="flex h-full flex-col gap-4 p-4 sm:p-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${level.theme?.hero ?? "from-orange-600 via-orange-500 to-amber-400"} shadow-clay-soft`}>
+                  <LevelIcon k={level.icon} className={`h-5 w-5 ${level.theme?.accent ?? "text-amber-100"}`} />
+                </span>
+                <h2 className="min-w-0 flex-1 break-words text-base font-semibold leading-snug text-amber-950">{row.title}</h2>
+                <Badge variant="outline" className={level.theme?.pill}>{ENTITY_DOMAINS[row.type].formCount} forms</Badge>
+              </div>
+              <div className="flex flex-wrap gap-2 border-t border-amber-200/70 pt-3">
+                {row.formats.map((id) => <Button key={id} variant="outline" size="sm" className="rounded-xl" onClick={() => setFormatId(id)}>
+                  <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{row.formats.length > 1 ? id.endsWith("urban") ? "Urban Factsheet" : "Rural Factsheet" : "Factsheet"}</span>
+                </Button>)}
+              </div>
+            </CardContent>
+          </Card>
         </li>;
       })}</ul>
-    </CardContent></Card>
     {selectedFormat && <FactsheetFormatDialog key={selectedFormat.id} format={selectedFormat} onClose={() => setFormatId(undefined)} />}
   </section>;
 }
