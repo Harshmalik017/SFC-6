@@ -3,18 +3,18 @@
 ## Configuration
 Copy [the environment example](../.env.example) to `.env.local` or `.env`.
 - `SFC_API_BASE_URL`: required HTTPS base URL.
-- `SFC_API_TOKEN`: required bearer token, server-only.
+- `SFC_API_USERNAME` and `SFC_API_PASSWORD`: server-only department login credentials. Alternatively, `SFC_API_TOKEN` can supply an administrator-managed bearer token.
 - `SFC_API_TIMEOUT_MS`: default 15000; integer 1-60000.
 - `SFC_API_CACHE_TTL_SECONDS`: default 60; integer 0-3600.
 
 Loopback HTTP is allowed for local contract tests only. Never use `NEXT_PUBLIC_` for credentials.
 
 ## Documented department contract
-GET `/v1/prapatra-data/{entityType}`:
+POST `/api/PrapatraData/login` and GET `/api/PrapatraData/GetPrapatraData?EntityType={entityType}`:
 GP `gram-panchayat` 12 forms; KP `kshetra-panchayat` 6; ZP `jila-panchayat` 12; NN `nagar-nikay` 19.
 
 Filters: district, entityId list, forms, fy, lang, includeZero, updatedSince, pageSize and cursor; nikayType only for NN.
-Envelope: entityType, data[] with entity/forms, page and generatedAt. Default pageSize 50; maximum 200. Follow nextCursor only within the selected operation. Contract limit: 120 requests/minute/token; honor Retry-After.
+Envelope: entityType, data[] with entity/forms, page and generatedAt. Default pageSize 100; maximum 200. Follow nextCursor only within the selected operation. Contract limit: 120 requests/minute/token; honor Retry-After. The login response is expected to contain a `token` property; the deployment's response wrapper still requires confirmation.
 
 Preserve row context, ordered/grouped columns, source units, notes/totals/checks and zero/null/omitted distinctions.
 
@@ -31,3 +31,5 @@ Errors use `{ error: { status, code, message, retryAfterSeconds? } }`. Invalid i
 Complete paginated/searchable directories including non-reporters; stable district IDs and aliases; verified GP parent KP IDs; complete classifications, active status and boundary/rename effective dates; versioned bilingual blank schemas/stable field IDs; lightweight catalog/count metadata; State summary totals. Historical printed-page navigation additionally requires API page mappings.
 
 Do not invent these endpoint URLs or infer IDs/parents. An optional parentEntityId is honored only when actually returned. Until provided, legacy GP-parent resolution, complete schema parity and scalable/certified State-summary parity remain unavailable. The bounded on-demand State operation is not a replacement for a backend aggregate service or complete eligible-body directory.
+
+Entity links from location results include the returned district to disambiguate names. Legacy links without a district still require an unambiguous API result. The sample document contains inconsistent page metadata; the client rejects an incorrect returned count rather than inventing a correction.

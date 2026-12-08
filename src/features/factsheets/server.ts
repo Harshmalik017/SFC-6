@@ -17,7 +17,7 @@ export async function loadFactsheet(path: string, view: View, signal?: AbortSign
   const identity = apiIdentity(path);
   let scope: FactsheetScope;
   if (identity) {
-    scope = { path, target: identity, types: [identity.entityType], view: identity.entityType === "nagar-nikay" ? "urban" : "rural" };
+    scope = { path, district: identity.district, target: identity, types: [identity.entityType], view: identity.entityType === "nagar-nikay" ? "urban" : "rural" };
   } else {
     const parts = path.split("/").slice(1);
     const type: EntityId | undefined = parts[0] === "district" ? view === "urban" ? "nagar-nikay" : "jila-panchayat"

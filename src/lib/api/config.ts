@@ -14,8 +14,13 @@ function setting(name: string, fallback: number, maximum: number, allowZero = fa
 export function apiConfig() {
   const base = process.env.SFC_API_BASE_URL?.trim();
   const token = process.env.SFC_API_TOKEN?.trim();
-  if (!base || !token) {
+  const username = process.env.SFC_API_USERNAME?.trim();
+  const password = process.env.SFC_API_PASSWORD;
+  if (!base || (!token && (!username || !password))) {
     throw new PrapatraApiError(503, "API_NOT_CONFIGURED", "Department API access is not configured. Contact the portal administrator.");
+  }
+  if ((username && !password) || (!username && password)) {
+    throw new PrapatraApiError(503, "API_CONFIGURATION_INVALID", "Department data access is not set up correctly. Contact the portal administrator.");
   }
   let url: URL;
   try {
@@ -29,7 +34,9 @@ export function apiConfig() {
   }
   return {
     baseUrl: base.replace(/\/+$/, ""),
-    token,
+    auth: username && password
+      ? { kind: "credentials" as const, username, password }
+      : { kind: "token" as const, token: token! },
     timeoutMs: setting("SFC_API_TIMEOUT_MS", 15_000, 60_000),
     cacheTtlMs: setting("SFC_API_CACHE_TTL_SECONDS", 60, 3600, true) * 1000,
   };

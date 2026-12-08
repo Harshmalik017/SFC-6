@@ -22,7 +22,7 @@ export async function LocationFactsheet({ path, levelSlug, view = "rural", demo 
   }
   const district = data?.district;
   const isDistrict = level.slug === "district";
-  const fallbackTitle = decodeURIComponent(path.split("/").at(-1) ?? level.label).replace(/-/g, " ");
+  const fallbackTitle = decodeURIComponent(path.split("?")[0].split("/").at(-1) ?? level.label).replace(/-/g, " ");
   const title = demo ? `Demo ${level.label}` : isDistrict ? district ?? fallbackTitle : data?.entity?.name ?? fallbackTitle;
   const reported = data?.tables ?? [];
   const tables = demo ? demoTables(level.tables) : data ? [
@@ -30,7 +30,7 @@ export async function LocationFactsheet({ path, levelSlug, view = "rural", demo 
     ...level.tables.filter((table) => !reported.some((entry) => entry.id === table.id) && (view !== "urban" || level.slug !== "district" || !reported.length || reported.some((entry) => entry.title.split(" / ")[0] === table.title.split(" / ")[0])))
       .map((table) => ({ ...table, data: table.rows.map(() => table.cols.map(() => "Not reported")), note: "Department information is unavailable for this form." })),
   ] : level.tables;
-  return <Factsheet level={{ ...level, views: undefined, tables }} title={title} view={view} dataPath={path}
+  return <Factsheet level={{ ...level, views: undefined, tables }} title={title} view={view} dataPath={path} entity={data?.entity}
     crumbs={[{ label: "Uttar Pradesh", href: "/" }, ...(!isDistrict && district ? [{ label: district, href: `${apiDistrictPath(district)}?view=${view}` }] : [])]}>
     {error && <RealtimeApiNotice error={error} />}
     {demo && <p role="status" className="rounded-2xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950">Demo data: illustrative values for layout testing only. They are not reported figures. <Link prefetch={false} href="?" className="font-semibold underline">Exit demo</Link></p>}

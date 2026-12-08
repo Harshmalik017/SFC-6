@@ -59,7 +59,7 @@ function comparisonCards(group: FinanceComparison): FinanceComparison {
     cards: [...new Set([...(group.income?.years ?? []), ...(group.spending?.years ?? [])])].sort().map((period): FinanceCard => {
       const income = group.income?.rows[0]?.cells.find((cell) => cell.period === period);
       const spending = group.spending?.rows[0]?.cells.find((cell) => cell.period === period);
-      return { period, income, spending, ...spendingShare(income, spending, group.income?.unit, group.spending?.unit, !!group.kind) };
+      return { period, income, spending, ...spendingShare(income, spending, group.income?.unit, group.spending?.unit, !!group.kind && group.income?.title !== "Income") };
     }),
   };
 }
@@ -80,13 +80,17 @@ function schemeComparisons(metrics: Metric[], tables: Map<string, Tbl>): Finance
   }
   return [...groups].map(([id, group]) => {
     const reference = group[0], table = tables.get(tableOf(reference))!;
-    const received = group.find((metric) => metric.dimension === "received")
+    const hasReceivedUsed = group.some((metric) => metric.dimension === "received" || metric.dimension === "used");
+    const incomeAndExpense = group.some((metric) => metric.dimension === "income" || metric.dimension === "expense");
+    if (hasReceivedUsed && incomeAndExpense) throw new Error("A scheme mixes incompatible reporting dimensions.");
+    const received = group.find((metric) => metric.dimension === (incomeAndExpense ? "income" : "received"))
       ?? (/nagar-nikay-form-6$/.test(table.id) ? group.find((metric) => !metric.dimension) : undefined);
-    const used = group.find((metric) => metric.dimension === "used");
+    const used = group.find((metric) => metric.dimension === (incomeAndExpense ? "expense" : "used"));
     const years = [...new Set(group.flatMap((metric) => metric.observations.map((item) => item.period)))].sort();
     return comparisonCards({
       id, title: `${table.title.includes(" / ") ? `${table.title.split(" / ")[0]} / ` : ""}${reference.label}`,
-      kind: "schemes", income: comparisonSeries(received, reference, years, "Received"), spending: comparisonSeries(used, reference, years, "Used"), cards: [],
+      kind: "schemes", income: comparisonSeries(received, reference, years, incomeAndExpense ? "Income" : "Received"),
+      spending: comparisonSeries(used, reference, years, incomeAndExpense ? "Spending" : "Used"), cards: [],
     });
   });
 }
@@ -104,10 +108,10 @@ function grantComparisons(metrics: Metric[], tables: Map<string, Tbl>, displayMe
       const scope = commission ? group.filter((metric) => metric.label.startsWith(`${commission} `)) : group;
       const received = scope.some((metric) => metric.dimension === "received")
         ? overallTotal(scope.filter((metric) => metric.dimension === "received"))
-        : scope.find((metric) => /^(?:Amount received|(?:SFC|CFC) received\b)/i.test(metric.label));
+        : scope.find((metric) => /^(?:Amount received|Funds received|(?:SFC|CFC) received\b)/i.test(metric.label));
       let used = scope.some((metric) => metric.dimension === "used")
         ? overallTotal(scope.filter((metric) => metric.dimension === "used"))
-        : scope.find((metric) => /^Total expenditure\b|^(?:SFC|CFC) (?:used|expenditure)\b/i.test(metric.label) || metric.context === "API check: totalExpenditure");
+        : scope.find((metric) => /^Total expenditure\b|^Total \(2\) [–-] expenditure$|^(?:SFC|CFC) (?:used|expenditure)\b/i.test(metric.label) || metric.context === "API check: totalExpenditure");
       if (!used && !scope.some((metric) => metric.dimension)) {
         const leaves = scope.filter((metric) => /^व्यय(?:\s*\/|$)/.test(metric.context ?? "") && !/\b(?:sub-?total|total)\b|योग|कुल/i.test(metric.label));
         if (leaves.length) used = sumMetrics(leaves, "Used");

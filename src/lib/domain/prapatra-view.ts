@@ -6,8 +6,6 @@ import type {
   PrapatraUnit,
   PrapatraValue,
 } from "@/lib/api/prapatra-types";
-import { amountForDisplay, displayUnit, formatAmount, MONEY_SCALE, unitForColumn } from "./currency";
-import { numericValue } from "./numbers";
 
 export type DisplayValueState = "value" | "missing" | "not-applicable";
 
@@ -35,6 +33,8 @@ export const UNIT_LABELS: Record<PrapatraUnit, string> = {
   LITRE: "litre",
   RUPEE: "₹",
   RUPEES: "₹",
+  TEXT: "Text",
+  AREA: "Area (unit unspecified)",
 };
 
 export function localized(
@@ -60,46 +60,24 @@ export function displayValue(
   if (typeof raw === "number") {
     return {
       state: "value",
-      display: raw.toLocaleString("en-IN", { maximumFractionDigits: 2 }),
+      display: raw.toLocaleString("en-IN", { maximumFractionDigits: 20 }),
       raw,
     };
   }
   return { state: "value", display: raw, raw };
 }
 
-export function displaySummaryValue(value: PrapatraValue, unit = "", category?: string) {
+export function displaySummaryValue(value: PrapatraValue) {
   if (value === null) return "Not reported";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") {
-    return MONEY_SCALE[unit] ? formatAmount(String(value), unit, category) : value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    return value.toLocaleString("en-IN", { maximumFractionDigits: 20 });
   }
-  return formatAmount(value, unit, category);
+  return value;
 }
 
-export function formForDownload(form: PrapatraForm, category?: string) {
-  const keys = headerColumns(form, "en").map((column) => column.key);
-  const unitOf = (unit: PrapatraUnit) => MONEY_SCALE[UNIT_LABELS[unit]] ? category === "Government Schemes" ? "INR_LAKH" : "INR_CRORE" : unit;
-  const valuesOf = (values: Record<string, PrapatraValue>, unit: PrapatraUnit): Record<string, PrapatraValue> =>
-    Object.fromEntries(Object.entries(values).map(([key, value]) => {
-      const number = numericValue(value);
-      const sourceUnit = unitForColumn(UNIT_LABELS[unit], key, keys);
-      return [key, number !== undefined && MONEY_SCALE[sourceUnit]
-        ? typeof value === "number" ? amountForDisplay(number, sourceUnit, category) : String(amountForDisplay(number, sourceUnit, category))
-        : value] as const;
-    }));
-  const valueUnitsOf = (values: Record<string, PrapatraValue> | null | undefined, unit: PrapatraUnit) =>
-    Object.keys(values ?? {}).some((key) => unitForColumn(UNIT_LABELS[unit], key, keys) !== UNIT_LABELS[unit])
-      ? { valueUnits: Object.fromEntries(Object.keys(values ?? {}).map((key) => [key, displayUnit(unitForColumn(UNIT_LABELS[unit], key, keys), category)])) }
-      : {};
-  return {
-    ...form, unit: unitOf(form.unit),
-    items: form.items.map((item) => ({
-      ...item, unit: unitOf(item.unit ?? form.unit), ...valueUnitsOf(item.values, item.unit ?? form.unit),
-      values: item.values ? valuesOf(item.values, item.unit ?? form.unit) : item.values,
-    })),
-    total: form.total && { ...form.total, ...valueUnitsOf(form.total.values, form.unit), values: valuesOf(form.total.values, form.unit) },
-    check: form.check && Object.fromEntries(Object.entries(form.check).map(([key, check]) => [key, { ...check, ...valueUnitsOf(check.values, form.unit), values: valuesOf(check.values, form.unit) }])),
-  };
+export function formForDownload(form: PrapatraForm) {
+  return form;
 }
 
 export type HeaderColumn = {
@@ -124,11 +102,13 @@ function keyLabel(key: string, language: PrapatraLanguage) {
   return known ? localized(known[0], known[1], language) : key;
 }
 
-export function headerColumns(form: PrapatraForm, language: PrapatraLanguage) {
+export function headerColumns(form: PrapatraForm, language: PrapatraLanguage, sourceOnly = false) {
   const declared = form.columns.map<HeaderColumn>((column) => ({
     column,
     key: column.key,
-    label: localized(column.labelHi || KEY_LABELS[column.key]?.[0] || "", column.label || KEY_LABELS[column.key]?.[1] || column.key, language),
+    label: sourceOnly && (column.labelHi || column.label)
+      ? localized(column.labelHi ?? "", column.label, language)
+      : localized(column.labelHi || KEY_LABELS[column.key]?.[0] || "", column.label || KEY_LABELS[column.key]?.[1] || column.key, language),
     group: column.group,
     grouped: Boolean(column.group),
   }));
@@ -216,62 +196,33 @@ export function sectionRows(items: PrapatraItem[]): FormSectionRow[] {
 export type FormTableBlock = {
   columns: HeaderColumn[];
   rows: FormSectionRow[];
-  shape: "single" | "yearly" | "split";
+  additionalFields?: boolean;
 };
 
-const YEAR_KEY = /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2}|mar\d{4})/;
-const YEAR_SUFFIX = /^(.*?)[\s–—-]*(\d{4}-\d{2})$/;
-
-// Rows printed once per year ("Total loan amount – 2020-21", "Audit completed – 2021-22") become one row with a column per year.
-export function pivotYearRows(items: PrapatraItem[]): PrapatraItem[] {
-  const single = (item: PrapatraItem) => Object.keys(item.values ?? {}).join() === "value" && YEAR_SUFFIX.test(item.label ?? "");
-  const group = (item: PrapatraItem) => `${item.head}|${item.subHead ?? ""}|${YEAR_SUFFIX.exec(item.label ?? "")?.[1].trim()}`;
-  const counts = new Map<string, Set<string>>();
-  for (const item of items) if (single(item)) counts.set(group(item), (counts.get(group(item)) ?? new Set()).add(YEAR_SUFFIX.exec(item.label!)![2]));
-  const pivoted = new Map<string, PrapatraItem>();
-  const result: PrapatraItem[] = [];
-  for (const item of items) {
-    if (!single(item) || (counts.get(group(item))?.size ?? 0) < 2) { result.push(item); continue; }
-    const [, base, year] = YEAR_SUFFIX.exec(item.label!)!;
-    const key = group(item);
-    let row = pivoted.get(key);
-    if (!row) {
-      const hiBase = YEAR_SUFFIX.exec(item.labelHi)?.[1].trim();
-      row = { ...item, label: base.trim(), labelHi: hiBase || item.subHead || base.trim(), values: {} };
-      pivoted.set(key, row);
-      result.push(row);
+export function formTableBlocks(form: PrapatraForm, language: PrapatraLanguage): FormTableBlock[] {
+  const columns = headerColumns(form, language, true);
+  const chunks: { keys: string[]; items: PrapatraItem[] }[] = [];
+  for (const item of form.items) {
+    const keys = Object.keys(item.values ?? {});
+    const previous = chunks.at(-1);
+    if (previous && keys.length === previous.keys.length && keys.every((key) => previous.keys.includes(key))) {
+      previous.items.push(item);
+    } else {
+      chunks.push({ keys, items: [item] });
     }
-    row.values![year] = item.values!.value;
   }
-  return result;
-}
+  if (!chunks.length) return [{ columns: columns.filter((column) => form.columns.some((declared) => declared.key === column.key)), rows: [] }];
 
-// Rows of one prapatra can carry different input shapes (single values, male/female/total, year columns).
-// Rows with the same value keys share one table (in printed order), so each table only shows its own columns.
-export function tableBlocks(form: PrapatraForm, language: PrapatraLanguage): FormTableBlock[] {
-  const items = pivotYearRows(form.items);
-  const columns = headerColumns({ ...form, items }, language);
-  const signatures = items.map((item) => (item.values ? Object.keys(item.values).sort().join("|") : undefined));
-  let carried: string | undefined;
-  const filled = signatures.map((signature) => (carried = signature ?? carried));
-  const first = filled.find((signature) => signature !== undefined);
-  const resolved = filled.map((signature) => signature ?? first);
-  if (first === undefined) return [{ columns, rows: sectionRows(items), shape: "split" }];
-  const groups = new Map<string, PrapatraItem[]>();
-  items.forEach((item, index) => {
-    const signature = resolved[index] as string;
-    groups.set(signature, [...(groups.get(signature) ?? []), item]);
-  });
-  const blocks: FormTableBlock[] = [];
-  for (const [signature, items] of groups) {
-    const keys = new Set(signature.split("|").filter(Boolean));
-    const own = columns.filter((column) => keys.has(column.key));
-    const shown = own.length ? own : columns;
-    blocks.push({
-      columns: shown,
-      rows: sectionRows(items),
-      shape: shown.length === 1 ? "single" : shown.some((column) => column.grouped || YEAR_KEY.test(column.key)) ? "yearly" : "split",
-    });
+  const used = new Set(chunks.flatMap((chunk) => chunk.keys));
+  const additional = columns.filter((column) => form.columns.some((declared) => declared.key === column.key) && !used.has(column.key));
+  const blocks = chunks.map((chunk) => ({
+    columns: columns.filter((column) => chunk.keys.includes(column.key)),
+    rows: sectionRows(chunk.items),
+  }));
+  if (blocks.length === 1) {
+    blocks[0].columns = columns.filter((column) => used.has(column.key) || additional.includes(column));
+  } else if (additional.length) {
+    return [...blocks, { columns: additional, rows: [], additionalFields: true }];
   }
   return blocks;
 }

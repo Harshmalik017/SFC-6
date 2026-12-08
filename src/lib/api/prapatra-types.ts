@@ -29,6 +29,8 @@ export const PRAPATRA_UNITS = [
   "LITRE",
   "RUPEE",
   "RUPEES",
+  "TEXT",
+  "AREA",
 ] as const;
 export type PrapatraUnit = (typeof PRAPATRA_UNITS)[number];
 
@@ -130,7 +132,7 @@ function fail(path: string, expected: string): never {
 
 function text(record: Record<string, unknown>, key: string, path: string, optional = false) {
   const value = record[key];
-  if (optional && value === undefined) return undefined;
+  if (optional && (value === undefined || value === null)) return undefined;
   if (typeof value !== "string") fail(`${path}.${key}`, "string");
   return value;
 }
@@ -178,7 +180,8 @@ function parseEntity(
   ) {
     fail(`${path}.entityType`, "a supported entity type");
   }
-  const nikayType = text(value, "nikayType", path, true);
+  const rawNikayType = text(value, "nikayType", path, true);
+  const nikayType = rawNikayType === "नगरनिगम" || rawNikayType === "नगर निगम" ? "NAGAR_NIGAM" : rawNikayType;
   for (const key of ["entityId", "district", "name"]) {
     if (!text(value, key, path)?.trim()) fail(`${path}.${key}`, "nonempty string");
   }
@@ -239,7 +242,7 @@ function parseForm(value: unknown, path: string): PrapatraForm {
       fail(`${itemPath}.unit`, "a supported unit");
     }
     return {
-      head: text(item, "head", itemPath)!,
+      head: nullableText(item, "head", itemPath) ?? "",
       subHead: nullableText(item, "subHead", itemPath)!,
       labelHi: hi ?? "",
       label: en,

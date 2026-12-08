@@ -112,8 +112,9 @@ test("canonical factsheets use exactly the requested body without statewide disc
     const result = await loadFactsheet("/factsheet/gram-panchayat/exact-id", "rural");
     assert.equal(result.entity.name, "API village");
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].pathname, "/v1/prapatra-data/gram-panchayat");
-    assert.equal(requests[0].searchParams.get("entityId"), "exact-id");
+    assert.equal(requests[0].pathname, "/api/PrapatraData/GetPrapatraData");
+    assert.equal(requests[0].searchParams.get("EntityType"), "gram-panchayat");
+    assert.equal(requests[0].searchParams.get("EntityId"), "exact-id");
     assert.equal(requests[0].searchParams.get("forms"), "1,3,4,5,10,11");
     id = "wrong-id";
     await assert.rejects(() => loadFactsheet("/factsheet/gram-panchayat/exact-id", "rural"), (error) => error.code === "INVALID_RESPONSE");
@@ -150,6 +151,78 @@ test("single-language API responses need one actual label, not a fabricated tran
   assert.throws(() => parsePrapatraResponse(response), /at least one label/);
 });
 
+test("documented null labels, headings and units are parsed without inventing area units", () => {
+  const response = {
+    entityType: "nagar-nikay", generatedAt: "2026-11-03T11:34:00+05:30",
+    page: { pageSize: 1, returned: 1, nextCursor: null },
+    data: [{ entity: { entityId: "test", name: "Synthetic body", district: "Bareilly", nikayType: "नगरनिगम" }, forms: [{
+      formNo: 1, title: "Profile", unit: "MIXED",
+      columns: [{ key: "value", labelHi: null, label: "Value", group: null }],
+      items: [
+        { head: null, subHead: null, labelHi: null, label: "Area", unit: "AREA", values: { value: 0 } },
+        { head: "", subHead: null, labelHi: "Text", label: null, unit: "TEXT", values: { value: "text" } },
+        { head: "", subHead: null, label: "Other", unit: null, values: { value: null } },
+      ],
+    }] }],
+  };
+  const parsed = parsePrapatraResponse(response);
+  assert.equal(parsed.data[0].entity.nikayType, "NAGAR_NIGAM");
+  assert.deepEqual(parsed.data[0].forms[0].items.map((item) => item.unit), ["AREA", "TEXT", undefined]);
+  assert.equal(parsed.data[0].forms[0].items[0].head, "");
+  assert.equal(parsed.data[0].forms[0].items[0].values.value, 0);
+  assert.equal(parsed.data[0].forms[0].items[2].values.value, null);
+  response.page.returned = 3;
+  assert.throws(() => parsePrapatraResponse(response), /valid page metadata/);
+});
+
+test("documented login is shared and renewed once after an expired token", async () => {
+  const keys = ["SFC_API_BASE_URL", "SFC_API_TOKEN", "SFC_API_USERNAME", "SFC_API_PASSWORD", "SFC_API_CACHE_TTL_SECONDS"];
+  const previous = keys.map((key) => process.env[key]);
+  const oldFetch = globalThis.fetch;
+  process.env.SFC_API_BASE_URL = "https://auth-test.invalid";
+  delete process.env.SFC_API_TOKEN;
+  process.env.SFC_API_USERNAME = "synthetic-user";
+  process.env.SFC_API_PASSWORD = "synthetic-password";
+  process.env.SFC_API_CACHE_TTL_SECONDS = "0";
+  let loginCount = 0;
+  const headers = [];
+  globalThis.fetch = async (input, options) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/login")) {
+      loginCount++;
+      assert.equal(options.method, "POST");
+      assert.deepEqual(JSON.parse(options.body), { username: "synthetic-user", password: "synthetic-password" });
+      return Response.json({ token: `synthetic-token-${loginCount}` });
+    }
+    assert.equal(url.pathname, "/api/PrapatraData/GetPrapatraData");
+    headers.push(options.headers.Authorization);
+    if (options.headers.Authorization === "Bearer synthetic-token-1" && url.searchParams.get("EntityId") === "expired") {
+      return new Response(null, { status: 401 });
+    }
+    const id = url.searchParams.get("EntityId");
+    return Response.json({
+      entityType: "gram-panchayat", generatedAt: "2026-11-03T11:34:00+05:30",
+      data: [{ entity: { entityId: id, name: "Synthetic body", district: "Bareilly" }, forms: [] }],
+      page: { pageSize: 1, returned: 1, nextCursor: null },
+    });
+  };
+  try {
+    await Promise.all([
+      fetchPrapatraPage("gram-panchayat", { entityId: "first" }),
+      fetchPrapatraPage("gram-panchayat", { entityId: "second" }),
+    ]);
+    assert.equal(loginCount, 1);
+    await fetchPrapatraPage("gram-panchayat", { entityId: "expired" });
+    assert.equal(loginCount, 2);
+    assert.deepEqual(headers.slice(-2), ["Bearer synthetic-token-1", "Bearer synthetic-token-2"]);
+  } finally {
+    globalThis.fetch = oldFetch;
+    keys.forEach((key, index) => {
+      if (previous[index] === undefined) delete process.env[key]; else process.env[key] = previous[index];
+    });
+  }
+});
+
 test("page cache coalesces identical requests, is credential-scoped and evicts old entries", async () => {
   const previous = { fetch: globalThis.fetch, base: process.env.SFC_API_BASE_URL, token: process.env.SFC_API_TOKEN, ttl: process.env.SFC_API_CACHE_TTL_SECONDS };
   process.env.SFC_API_BASE_URL = "https://cache.invalid";
@@ -158,7 +231,7 @@ test("page cache coalesces identical requests, is credential-scoped and evicts o
   let requests = 0;
   globalThis.fetch = async (input) => {
     requests++;
-    const id = new URL(input).searchParams.get("entityId");
+    const id = new URL(input).searchParams.get("EntityId");
     return Response.json({
       entityType: "gram-panchayat", generatedAt: "2026-11-03T11:34:00+05:30",
       data: [{ entity: { entityId: id, name: "Synthetic body", district: "Bareilly" }, forms: [] }],

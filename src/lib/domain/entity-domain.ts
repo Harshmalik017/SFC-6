@@ -14,7 +14,6 @@ export type EntityDomain = {
   reportLabel: string;
   short: string;
   formCount: number;
-  endpointPath: string;
   icon: EntityIcon;
   supportedFilters: readonly string[];
 };
@@ -38,7 +37,6 @@ export const ENTITY_DOMAINS: Record<EntityId, EntityDomain> = {
     reportLabel: "Gram Panchayat form",
     short: "GP",
     formCount: 12,
-    endpointPath: "/v1/prapatra-data/gram-panchayat",
     icon: "tree",
     supportedFilters: COMMON_FILTERS,
   },
@@ -48,7 +46,6 @@ export const ENTITY_DOMAINS: Record<EntityId, EntityDomain> = {
     reportLabel: "Kshetra Panchayat form",
     short: "KP",
     formCount: 6,
-    endpointPath: "/v1/prapatra-data/kshetra-panchayat",
     icon: "building",
     supportedFilters: COMMON_FILTERS,
   },
@@ -58,7 +55,6 @@ export const ENTITY_DOMAINS: Record<EntityId, EntityDomain> = {
     reportLabel: "Zila Panchayat form",
     short: "ZP",
     formCount: 12,
-    endpointPath: "/v1/prapatra-data/jila-panchayat",
     icon: "landmark",
     supportedFilters: COMMON_FILTERS,
   },
@@ -68,7 +64,6 @@ export const ENTITY_DOMAINS: Record<EntityId, EntityDomain> = {
     reportLabel: "Nagar Nikay form",
     short: "NN",
     formCount: 19,
-    endpointPath: "/v1/prapatra-data/nagar-nikay",
     icon: "city",
     supportedFilters: ["district", "entityId", "nikayType", "forms", "fy", "lang", "includeZero", "updatedSince", "pageSize", "cursor"],
   },

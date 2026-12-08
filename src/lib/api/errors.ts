@@ -17,6 +17,13 @@ export class PrapatraApiError extends Error implements ApiFailure {
   }
 }
 
+export function retryAfterSeconds(headers: Headers) {
+  const raw = headers.get("retry-after");
+  if (raw === null) return undefined;
+  const seconds = /^\d+$/.test(raw) ? Number(raw) : Math.ceil((Date.parse(raw) - Date.now()) / 1000);
+  return Number.isFinite(seconds) ? Math.max(1, seconds) : undefined;
+}
+
 export function apiFailure(cause: unknown): ApiFailure {
   if (cause instanceof PrapatraApiError) {
     return {

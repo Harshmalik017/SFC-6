@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const { parsePrapatraResponse } = loadTs("src/lib/api/prapatra-types.ts");
 const { ENTITY_DOMAINS } = loadTs("src/lib/domain/entity-domain.ts");
-const { displayValue, displaySummaryValue, formForDownload, headerColumns, headerGroups, pivotYearRows, sectionRows, tableBlocks } = loadTs("src/lib/domain/prapatra-view.ts");
+const { displayValue, displaySummaryValue, formForDownload, formTableBlocks, headerColumns, headerGroups, sectionRows, UNIT_LABELS } = loadTs("src/lib/domain/prapatra-view.ts");
 const { PrapatraFormTable } = loadTs("src/features/reports/components/prapatra-form-table.tsx");
 const { analysePrapatraEntity } = loadTs("src/features/reports/quality.ts");
 
@@ -119,6 +119,110 @@ test("sanitized contract fixture covers all 49 forms and supplied row shapes", (
   }
 });
 
+test("blank layouts match all documented fields and units without example values", () => {
+  const expected = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/prapatra-document-shapes.json"), "utf8"));
+  const layouts = JSON.parse(fs.readFileSync(path.join(root, "src/features/factsheets/form-schemas.json"), "utf8"));
+  for (const { id, forms } of expected) {
+    const blank = layouts.find((entry) => entry.id === id);
+    assert.equal(blank.forms.length, forms.length);
+    for (const source of forms) {
+      const actual = blank.forms.find((form) => form.formNo === source.formNo);
+      assert.equal(actual.unit, source.unit);
+      assert.deepEqual(actual.columns.map((column) => column.key), source.columns.map((column) => column.key));
+      assert.equal(actual.items.length, source.items.length, `${id} form ${source.formNo}`);
+      actual.items.forEach((item, index) => {
+        assert.equal(item.unit ?? source.unit, source.items[index].unit ?? source.unit);
+        assert.deepEqual(Object.keys(item.values ?? {}), Object.keys(source.items[index].values ?? {}));
+        assert.ok(Object.values(item.values ?? {}).every((value) => value === null));
+      });
+    }
+  }
+});
+
+test("all documented form shapes retain every source row, field, label and unit", () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/prapatra-document-shapes.json"), "utf8"));
+  assert.deepEqual(catalog.map(({ id, forms }) => [id, forms.length]), [
+    ["gram-panchayat", 12], ["kshetra-panchayat", 6], ["jila-panchayat", 12], ["nagar-nikay", 19],
+  ]);
+  for (const { id, forms } of catalog) {
+    let syntheticValue = 100000;
+    for (const form of forms) for (const item of form.items) {
+      for (const key of Object.keys(item.values ?? {})) item.values[key] = ++syntheticValue;
+    }
+    const parsed = parsePrapatraResponse({
+      entityType: id, data: [{ entity: { entityId: "test", district: "Test", name: "Synthetic body" }, forms }],
+      page: { pageSize: 1, returned: 1, nextCursor: null }, generatedAt: "2026-11-03T11:34:00+05:30",
+    });
+    for (const form of parsed.data[0].forms) {
+      const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form, entityId: "test", entityType: id, showDownloads: false }));
+      assert.ok(html.includes(`Form ${form.formNo}`), `${id} form ${form.formNo}`);
+      const blocks = formTableBlocks(form, "both");
+      const rowColumns = blocks.flatMap((block) => block.rows.filter((row) => row.kind === "item").map(() => block.columns));
+      for (const column of form.columns) {
+        for (const label of [column.label, column.labelHi]) if (label) assert.ok(html.includes(label));
+      }
+      const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)]
+        .map((match) => [...match[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => cell[1]))
+        .filter((cells) => cells.length);
+      assert.equal(rows.length, form.items.length, `${id} form ${form.formNo}`);
+      form.items.forEach((item, index) => {
+        const cells = rows[index];
+        for (const label of [item.label, item.labelHi]) if (label) assert.ok(cells[0].includes(label));
+        assert.ok(cells.at(-1).includes(UNIT_LABELS[item.unit ?? form.unit]));
+        for (const [key, value] of Object.entries(item.values ?? {})) {
+          const column = rowColumns[index].findIndex((entry) => entry.key === key);
+          assert.ok(column >= 0);
+          assert.ok(cells[column + 1].includes(value.toLocaleString("en-IN")), `${id} form ${form.formNo} ${key}`);
+        }
+      });
+    }
+  }
+});
+
+test("documented mixed profile forms show only the fields belonging to each section", () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, "src/features/factsheets/form-schemas.json"), "utf8"));
+  for (const { id, forms } of catalog) {
+    for (const form of forms) {
+      const blocks = formTableBlocks(form, "both");
+      if (form.formNo === 1) assert.ok(blocks.length > 1, id);
+      for (const block of blocks) {
+        for (const row of block.rows.filter((entry) => entry.kind === "item")) {
+          const expected = new Set(Object.keys(row.item.values ?? {}));
+          if (blocks.length === 1) {
+            for (const column of form.columns) expected.add(column.key);
+          }
+          assert.deepEqual(new Set(block.columns.map((column) => column.key)), expected, `${id} form ${form.formNo}: ${row.item.label}`);
+        }
+      }
+      assert.deepEqual(blocks.flatMap((block) => block.rows.filter((row) => row.kind === "item").map((row) => row.item)), form.items);
+      const shown = new Set(blocks.flatMap((block) => block.columns.map((column) => column.key)));
+      assert.ok(form.columns.every((column) => shown.has(column.key)), `${id} form ${form.formNo}: declared columns`);
+    }
+  }
+  const kp = formTableBlocks(catalog.find((entry) => entry.id === "kshetra-panchayat").forms[0], "en");
+  assert.deepEqual(kp.map((block) => block.columns.map((column) => column.key)), [
+    ["female", "male", "total"], ["value"], ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"],
+  ]);
+});
+
+test("section tables retain undeclared fields and unused declared fields without attaching them to unrelated sections", () => {
+  const form = {
+    formNo: 1, title: "Profile", titleHi: "Profile", unit: "COUNT",
+    columns: [{ key: "male" }, { key: "female" }, { key: "unused" }],
+    items: [
+      { head: "", subHead: null, labelHi: "People", values: { male: 1, female: 2 } },
+      { head: "", subHead: null, labelHi: "Unspecified", values: {} },
+      { head: "", subHead: null, labelHi: "Audit", values: { "2024-25": 0 } },
+    ],
+  };
+  const blocks = formTableBlocks(form, "en");
+  assert.deepEqual(blocks.map((block) => block.columns.map((column) => column.key)), [["male", "female"], [], ["2024-25"], ["unused"]]);
+  assert.equal(blocks[3].additionalFields, true);
+  const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form, entityId: "test", language: "en" }));
+  assert.match(html, /Additional declared fields with no item data/);
+  assert.match(html, />0<\/td>/);
+});
+
 test("response parser infers omitted entity type and preserves null values", () => {
   const parsed = parsePrapatraResponse(response);
   assert.equal(parsed.data[0].entity.entityType, "gram-panchayat");
@@ -148,7 +252,7 @@ test("grouped headers keep API year columns together", () => {
   ]);
 });
 
-test("reported forms and JSON exports convert declared money units to crore while preserving other values", () => {
+test("reported forms and JSON exports retain source money units and values", () => {
   const form = {
     formNo: 1, title: "Money", titleHi: "Money", unit: "INR", columns: [{ key: "value", label: "Value" }],
     items: [
@@ -164,25 +268,25 @@ test("reported forms and JSON exports convert declared money units to crore whil
   };
   const original = structuredClone(form);
   const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form, entityId: "test" }));
-  assert.match(html, /₹ Cr\./);
-  assert.equal((html.match(/>1\.25<\/[td]+>/g) ?? []).length, 5);
+  assert.match(html, /₹ lakh/);
+  assert.match(html, /₹ thousand/);
   assert.match(html, />1,25,00,000<\/td>/);
   assert.match(html, />25<\/td>/);
-  assert.doesNotMatch(html, /₹ lakh|₹ thousand/);
-  assert.equal(displaySummaryValue(1, "₹"), "0");
+  assert.doesNotMatch(html, /₹ Cr\./);
+  assert.equal(displaySummaryValue(1), "1");
   const exported = formForDownload(form);
-  assert.equal(exported.unit, "INR_CRORE");
-  assert.deepEqual(exported.items.slice(0, 3).map((item) => item.values.value), [1.25, 1.25, "1.25"]);
+  assert.equal(exported.unit, "INR");
+  assert.deepEqual(exported.items.slice(0, 3).map((item) => item.values.value), [12500000, 12500, "125"]);
   assert.equal(exported.items[3].unit, "COUNT");
   assert.equal(exported.items[3].values.value, 12500000);
   assert.equal(exported.items[4].values.value, 25);
   assert.deepEqual(exported.items[5].values, { value: null, zero: 0, answer: false });
-  assert.equal(exported.total.values.value, 1.25);
-  assert.equal(exported.check.amount.values.value, 1.25);
+  assert.equal(exported.total.values.value, 12500000);
+  assert.equal(exported.check.amount.values.value, 12500000);
   assert.deepEqual(form, original);
 });
 
-test("mixed salary and asset forms convert only monetary columns, and rate revision years stay unchanged", () => {
+test("mixed salary and asset forms do not invent column units or convert values", () => {
   const form = (keys, values, unit = "MIXED") => ({
     formNo: 7, unit, title: "Mixed fields", titleHi: "Mixed fields",
     columns: keys.map((key) => ({ key, label: key })),
@@ -194,31 +298,30 @@ test("mixed salary and asset forms convert only monetary columns, and rate revis
   for (const source of [salary, assets, rates]) {
     const original = structuredClone(source);
     const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form: source, entityId: "test" }));
-    assert.match(html, /₹ Cr\./);
-    assert.match(html, />1\.25<\/td>/);
-    assert.doesNotMatch(html, />1,25,00,000<\/td>/);
+    assert.doesNotMatch(html, /₹ Cr\./);
+    assert.match(html, />1,25,00,000<\/td>/);
     assert.deepEqual(source, original);
   }
   const staffExport = formForDownload(salary).items[0];
-  assert.deepEqual(staffExport.values, { "2024-25.sanctioned": 200, "2024-25.working": 150, "2024-25.salary": 1.25 });
-  assert.equal(staffExport.valueUnits["2024-25.salary"], "₹ Cr.");
-  assert.deepEqual(formForDownload(assets).items[0].values, { count: 100, value: 1.25, maintenance: 1.25 });
-  assert.deepEqual(formForDownload(rates).items[0].values, { lastRevisionFy: 2025, currentRate: 1.25 });
+  assert.deepEqual(staffExport.values, { "2024-25.sanctioned": 200, "2024-25.working": 150, "2024-25.salary": 12500000 });
+  assert.equal(staffExport.valueUnits, undefined);
+  assert.deepEqual(formForDownload(assets).items[0].values, { count: 100, value: 12500000, maintenance: 12500000 });
+  assert.deepEqual(formForDownload(rates).items[0].values, { lastRevisionFy: 2025, currentRate: 12500000 });
 });
 
-test("scheme form views and JSON downloads consistently use lakh and two-decimal amounts", () => {
+test("scheme forms and downloads retain source currency and amounts", () => {
   const form = {
     formNo: 4, title: "Schemes", titleHi: "Schemes", unit: "INR",
     columns: [{ key: "2024-25.received" }, { key: "2024-25.used" }],
     items: [{ head: "", subHead: null, labelHi: "MGNREGA", values: { "2024-25.received": 1234567, "2024-25.used": 765432 } }],
   };
   const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form, entityId: "test", entityType: "kshetra-panchayat" }));
-  assert.match(html, /₹ lakh/);
-  assert.match(html, />12\.35<\/td>/);
-  assert.match(html, />7\.65<\/td>/);
-  const exported = formForDownload(form, "Government Schemes");
-  assert.equal(exported.unit, "INR_LAKH");
-  assert.deepEqual(exported.items[0].values, { "2024-25.received": 12.35, "2024-25.used": 7.65 });
+  assert.match(html, /₹/);
+  assert.match(html, />12,34,567<\/td>/);
+  assert.match(html, />7,65,432<\/td>/);
+  const exported = formForDownload(form);
+  assert.equal(exported.unit, "INR");
+  assert.deepEqual(exported.items[0].values, { "2024-25.received": 1234567, "2024-25.used": 765432 });
 });
 
 test("form rows are grouped under head and sub-head sections without losing any row", () => {
@@ -232,30 +335,33 @@ test("form rows are grouped under head and sub-head sections without losing any 
     "head:A", "subHead:A1", "x", "y", "subHead:A2", "z", "B", "head:C", "p", "q",
   ]);
 
-  const schemas = JSON.parse(fs.readFileSync(path.join(root, "src/features/factsheets/form-schemas.json"), "utf8"));
-  const shapes = {};
-  for (const { id, forms } of schemas) for (const form of forms) {
-    const blocks = tableBlocks(form, "both");
-    shapes[`${id}:${form.formNo}`] = blocks.length;
-    assert.equal(blocks.flatMap((block) => block.rows).filter((row) => row.kind === "item").length, pivotYearRows(form.items).length);
-    for (const block of blocks) for (const row of block.rows) {
-      if (row.kind !== "item" || !row.item.values) continue;
-      const keys = Object.keys(row.item.values).sort();
-      assert.deepEqual(block.columns.map((column) => column.key).sort(), keys, `form ${form.formNo}`);
-    }
-  }
-  assert.deepEqual(Object.entries(shapes).filter(([, count]) => count > 1), [
-    ["gram-panchayat:1", 2], ["kshetra-panchayat:1", 3], ["jila-panchayat:1", 3], ["nagar-nikay:1", 4],
-  ]);
-  assert.deepEqual(tableBlocks(schemas[1].forms[0], "en").map((block) => block.columns.map((column) => column.label)), [
-    ["Female", "Male", "Total"], ["Information"], ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"],
-  ]);
   const serialRows = sectionRows([
     { head: "H", subHead: "(i)", labelHi: "a", label: "a" },
     { head: "H", subHead: "(ii)(क)", labelHi: "b", label: "b" },
     { head: "H", subHead: "(i) test", labelHi: "(i) test", label: "(i) test" },
   ]);
   assert.deepEqual(serialRows.map((row) => row.kind === "item" ? `item:${row.serial ?? ""}` : row.kind), ["head", "item:(i)", "item:(ii)(क)", "item:"]);
+});
+
+test("full forms retain source columns, row order and repeated year-labelled rows", () => {
+  const form = {
+    formNo: 1, title: "Profile", titleHi: "Profile", unit: "MIXED",
+    columns: [{ key: "value", labelHi: "सूचना" }, { key: "male", labelHi: "पुरुष" }],
+    items: [
+      { head: "Loans", subHead: null, labelHi: "Loan 2020-21", label: "Loan 2020-21", unit: "RUPEE", values: { value: 10 } },
+      { head: "People", subHead: null, labelHi: "People", label: "People", unit: "COUNT", values: { male: 3 } },
+      { head: "Loans", subHead: null, labelHi: "Loan 2021-22", label: "Loan 2021-22", unit: "RUPEE", values: { value: 20 } },
+      { head: "Loans", subHead: null, labelHi: "Loan 2021-22", label: "Loan 2021-22", unit: "RUPEE", values: { value: 30 } },
+    ],
+  };
+  const html = renderToStaticMarkup(createElement(PrapatraFormTable, { form, entityId: "test", language: "en" }));
+  assert.ok(html.includes("सूचना") && html.includes("पुरुष"));
+  assert.doesNotMatch(html, />Information<|>Male</);
+  assert.ok(html.indexOf("Loan 2020-21") < html.indexOf("People"));
+  assert.ok(html.indexOf("People") < html.indexOf("Loan 2021-22"));
+  assert.equal((html.match(/Loan 2021-22/g) ?? []).length, 2);
+  for (const value of ["10", "20", "30"]) assert.match(html, new RegExp(`>${value}</td>`));
+  assert.deepEqual(formForDownload(form), form);
 });
 
 test("response parser rejects an unsupported entity type", () => {
@@ -319,6 +425,18 @@ test("short factsheets keep missing selected fields explicit and preserve zero v
   assert.equal(receipts.rows.length, 3);
   assert.ok(receipts.data.slice(1).flat().every((value) => value === "Not reported"));
   assert.match(receipts.note, /could not be matched to the department's form labels/);
+});
+
+test("Gram Panchayat annual keys map to factsheet years without changing source values", () => {
+  const source = form(3, [item("Grand total", { year_2020_21: "12", year_2024_25: "0" })], "RUPEE", [
+    { key: "year_2020_21", label: "2020-21" }, { key: "year_2024_25", label: "2024-25" },
+  ]);
+  const before = structuredClone(source);
+  const table = compactTables("gram-panchayat", bodyTables(body("gram-panchayat", "Example", [source])))
+    .find((entry) => entry.id.endsWith("-form-3"));
+  assert.deepEqual(table.columnKeys, ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25"]);
+  assert.deepEqual(table.data[0], ["12", "-", "-", "-", "0"]);
+  assert.deepEqual(source, before);
 });
 
 test("five-year grouped comparisons preserve both components and mark unavailable periods without estimates", () => {
@@ -392,13 +510,17 @@ test("grant and expenditure shares use the matching totals and compatible curren
   assert.equal(formatFactValue("20", "Number"), "20");
 });
 
-test("district sums normalize money, retain zero and coverage, and exclude percentages and rates", () => {
+test("district sums retain source money units and reject mixed units, percentages and rates", () => {
   const columns = [{ key: "2024-25" }, { key: "ownPct" }];
   const a = body("kshetra-panchayat", "A", [form(2, [item("Grand total", { "2024-25": 100, ownPct: 20 })], "INR_THOUSAND", columns)]);
   const b = body("kshetra-panchayat", "B", [form(2, [item("Grand total", { "2024-25": 2, ownPct: 30 })], "INR_LAKH", columns)]);
   const totals = aggregateTables("kshetra-panchayat", [a, b], 3, "KP").tables;
   const receipts = totals.find((table) => table.id.endsWith("-form-2"));
-  assert.deepEqual(receipts.data, [["3 [2/3]", "Body-level only"]]);
+  assert.equal(receipts.rows[0][1], "₹ thousand");
+  assert.deepEqual(receipts.data, [["Unavailable (different source units)", "Body-level only"]]);
+  b.forms[0].unit = "INR_THOUSAND";
+  assert.equal(aggregateTables("kshetra-panchayat", [a, b], 3, "KP").tables.find((table) => table.id.endsWith("-form-2")).data[0][0], "102 [2/3]");
+  b.forms[0].unit = "INR_LAKH";
   a.forms[0].items[0].values["2024-25"] = 0;
   b.forms[0].items[0].values["2024-25"] = null;
   assert.equal(aggregateTables("kshetra-panchayat", [a, b], 3, "KP").tables.find((table) => table.id.endsWith("-form-2")).data[0][0], "0 [1/3]");
@@ -445,7 +567,7 @@ test("API loader traverses all pages with zeros and no form filter, and surfaces
     const result = await fetchAllPrapatraData("gram-panchayat", { district: "Bareilly", includeZero: true });
     assert.equal(result.data.length, 2);
     assert.equal(requests[1].searchParams.get("cursor"), "next");
-    assert.equal(requests[0].searchParams.get("includeZero"), "true");
+    assert.equal(requests[0].searchParams.get("IncludeZero"), "true");
     assert.equal(requests[0].searchParams.has("forms"), false);
     globalThis.fetch = async () => new Response("", { status: 500 });
     await assert.rejects(() => fetchAllPrapatraData("gram-panchayat", { district: "Bareilly" }), (error) =>

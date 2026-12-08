@@ -68,3 +68,13 @@ export function prapatraSearch(query: PrapatraQuery) {
   }
   return params;
 }
+
+export function upstreamPrapatraSearch(type: PrapatraEntityType, query: PrapatraQuery) {
+  const params = new URLSearchParams({ EntityType: type });
+  const names: Record<string, string> = {
+    district: "District", entityId: "EntityId", lang: "Lang",
+    includeZero: "IncludeZero", pageSize: "PageSize",
+  };
+  for (const [key, value] of prapatraSearch(query)) params.set(names[key] ?? key, value);
+  return params;
+}

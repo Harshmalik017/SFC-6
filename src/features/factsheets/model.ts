@@ -1,5 +1,4 @@
 import { numericValue } from "@/lib/domain/numbers";
-import { formatAmount, type MoneyDisplayUnit } from "@/lib/domain/currency";
 import { FACTSHEET_YEARS } from "@/lib/domain/years";
 import { canonicalEntityId } from "../../lib/domain/entity-domain";
 export { FACTSHEET_YEARS };
@@ -8,9 +7,9 @@ export type Cat = "Demography & Profile" | "Revenue & Receipts" | "Expenditure &
 export const CATS: Cat[] = ["Demography & Profile", "Revenue & Receipts", "Expenditure & Utilisation", "Key Percentages", "Grants (SFC / CFC)", "Government Schemes", "Infrastructure & Services", "Human Resources", "Liabilities & Assets", "Liabilities", "Assets", "Dues", "Audit & Governance"];
 export type Row = string | [string, string, string?, string?];
 export const nr = (r: Row) => (typeof r === "string" ? { l: r, u: undefined, n: undefined, d: undefined } : { l: r[0], u: r[1], n: r[2], d: r[3] });
-export function formatFactValue(value: string, unit: string, category?: string, targetUnit?: MoneyDisplayUnit) {
+export function formatFactValue(value: string, unit: string) {
   if (!value || value === "Not loaded" || value === "—") return "-";
-  if (unit !== "%") return formatAmount(value, unit, category, targetUnit);
+  if (unit !== "%") return value;
   const parts = /^(.+?)(\s+\[\d+\/\d+\])?$/.exec(value);
   return parts && numericValue(parts[1]) !== undefined ? `${parts[1]}%${parts[2] ?? ""}` : value;
 }

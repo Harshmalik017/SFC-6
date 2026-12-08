@@ -1,9 +1,8 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { ENTITY_DOMAINS } from "@/lib/domain/entity-domain";
 import { apiConfig } from "./config";
-import { PrapatraApiError } from "./errors";
-import { parsePrapatraQuery, prapatraSearch } from "./query";
+import { accessToken, authKey, invalidateToken } from "./auth";
+import { PrapatraApiError, retryAfterSeconds } from "./errors";
+import { parsePrapatraQuery, prapatraSearch, upstreamPrapatraSearch } from "./query";
 import { parsePrapatraResponse, type PrapatraEntityType, type PrapatraQuery, type PrapatraResponse } from "./prapatra-types";
 
 export { PrapatraApiError } from "./errors";
@@ -32,9 +31,7 @@ function upstreamError(response: Response) {
     429: ["RATE_LIMITED", "Department records are temporarily unavailable. Please try again shortly."],
   };
   const [code, message] = messages[response.status] ?? ["API_ERROR", "Department records are temporarily unavailable. Please try again shortly."];
-  const raw = response.headers.get("retry-after");
-  const seconds = raw === null ? undefined : /^\d+$/.test(raw) ? Number(raw) : Math.ceil((Date.parse(raw) - Date.now()) / 1000);
-  return new PrapatraApiError(response.status >= 500 ? 502 : response.status, code, message, seconds !== undefined && Number.isFinite(seconds) ? Math.max(1, seconds) : undefined);
+  return new PrapatraApiError(response.status >= 500 ? 502 : response.status, code, message, retryAfterSeconds(response.headers));
 }
 
 export async function fetchPrapatraPage(
@@ -44,8 +41,10 @@ export async function fetchPrapatraPage(
 ): Promise<PrapatraResponse> {
   const validated = parsePrapatraQuery(type, prapatraSearch(query));
   const config = apiConfig();
-  const url = `${config.baseUrl}${ENTITY_DOMAINS[type].endpointPath}?${prapatraSearch(validated)}`;
-  const key = `${createHash("sha256").update(config.token).digest("hex")}:${url}`;
+  const params = upstreamPrapatraSearch(type, validated);
+  const url = `${config.baseUrl}/api/PrapatraData/GetPrapatraData?${params}`;
+  const credentialsKey = authKey(config);
+  const key = `${credentialsKey}:${url}`;
   expire();
   const cached = cache.get(key);
   if (cached) {
@@ -59,13 +58,22 @@ export async function fetchPrapatraPage(
     const budget = AbortSignal.timeout(config.timeoutMs);
     const activeSignal = signal ? AbortSignal.any([signal, budget]) : budget;
     try {
+      let token = await accessToken(config, credentialsKey, activeSignal);
+      let refreshed = false;
       for (let attempt = 0; ; attempt += 1) {
         const response = await fetch(url, {
-          headers: { Accept: "application/json", Authorization: `Bearer ${config.token}` },
+          headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
           cache: "no-store",
           signal: activeSignal,
         });
         if (!response.ok) {
+          if (response.status === 401 && config.auth.kind === "credentials" && !refreshed) {
+            await response.body?.cancel();
+            invalidateToken(credentialsKey, token);
+            token = await accessToken(config, credentialsKey, activeSignal);
+            refreshed = true;
+            continue;
+          }
           const error = upstreamError(response);
           await response.body?.cancel();
           const delay = (error.retryAfterSeconds ?? 1) * 1000;

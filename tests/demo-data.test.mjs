@@ -74,21 +74,53 @@ test("demo used amounts never exceed received and grant balances add up", async 
   }
   const grant = (await demoFor("gram-panchayat-rural")).find((table) => table.id === "gram-panchayat-form-10");
   grant.data[0].forEach((received, column) => {
-    const spent = grant.data.slice(1, -1).reduce((sum, row) => sum + num(row[column]), 0);
+    const spent = num(rowValues(grant, /^Total \(2\).*expenditure/)[column]);
+    const leaves = grant.rows.flatMap((row, index) => index > 0 && !/^(?:Total|Balance)\b/i.test(labelOf(row)) ? [index] : []);
+    assert.equal(spent, leaves.reduce((sum, index) => sum + num(grant.data[index][column]), 0));
     assert.equal(num(received) - spent, num(grant.data.at(-1)[column]));
     assert.ok(spent <= num(received));
   });
+  for (const grant of (await demoFor("district-rural")).filter((table) => /jila-panchayat-form-(10|11)$/.test(table.id))) {
+    const received = rowValues(grant, /^Funds received/);
+    const spent = rowValues(grant, /^Total expenditure/);
+    const balance = rowValues(grant, /^Balance/);
+    received.forEach((value, column) => {
+      const leaves = grant.rows.flatMap((row, index) => index > 0 && !/^(?:Total|Balance|Operation expenses - subtotal)\b/i.test(labelOf(row)) ? [index] : []);
+      assert.equal(num(spent[column]), leaves.reduce((sum, index) => sum + num(grant.data[index][column]), 0));
+      assert.equal(num(value) - num(spent[column]), num(balance[column]));
+      assert.ok(num(spent[column]) <= num(value));
+    });
+    if (grant.id.endsWith("form-10")) {
+      const subtotal = rowValues(grant, /^Operation expenses - subtotal$/);
+      const parts = [/^Honorarium to panchayat representatives$/, /^Gram Sabha \/ Gram Panchayat meeting expense$/, /^Travel allowance$/];
+      subtotal.forEach((value, column) => assert.equal(num(value), parts.reduce((sum, pattern) => sum + num(rowValues(grant, pattern)[column]), 0)));
+    }
+  }
 });
 
 test("demo grand totals equal their parts and shares are derived from the figures", async () => {
-  for (const [id, tableId] of [["gram-panchayat-rural", "gram-panchayat-form-3"], ["block-rural", "kshetra-panchayat-form-2"], ["nagar-nikay-urban", "nagar-nikay-form-5"]]) {
+  for (const [id, tableId] of [["block-rural", "kshetra-panchayat-form-2"], ["nagar-nikay-urban", "nagar-nikay-form-5"]]) {
     const table = (await demoFor(id)).find((candidate) => candidate.id === tableId);
     table.data.at(-1).forEach((total, column) => assert.equal(num(total), table.data.slice(0, -1).reduce((sum, row) => sum + num(row[column]), 0), `${tableId} column ${column}`));
   }
   const gram = await demoFor("gram-panchayat-rural");
   const income = gram.find((table) => table.id === "gram-panchayat-form-3");
+  income.data.at(-1).forEach((total, column) => {
+    const components = [/^Total \(1 \+ 2\)$/, /^Total grants /, /^Funds transferred under State Finance Commission/, /^Contribution from district/, /^Income from loans$/, /^Interest on deposits$/, /^Income from other sources$/];
+    assert.equal(num(total), components.reduce((sum, pattern) => sum + num(rowValues(income, pattern)[column]), 0));
+  });
+  const district = (await demoFor("district-rural")).find((table) => table.id === "jila-panchayat-form-3");
+  district.data.at(-1).forEach((total, column) => {
+    const components = [/^Own-source income \(1\+2\) - total$/, /^Total grants /, /^Funds transferred under State Finance Commission/];
+    assert.equal(num(total), components.reduce((sum, pattern) => sum + num(rowValues(district, pattern)[column]), 0));
+    const own = num(rowValues(district, components[0])[column]);
+    const tax = num(rowValues(district, /^Tax revenue - total$/)[column]);
+    const nonTax = num(rowValues(district, /^Non-tax revenue \(a\+b\) - total$/)[column]);
+    assert.ok(tax > 0);
+    assert.equal(own, tax + nonTax);
+  });
   const shares = gram.find((table) => table.id === "gram-panchayat-form-3-calculated");
-  const sfc = rowValues(income, /^SFC/);
+  const sfc = rowValues(income, /^Funds transferred under State Finance Commission/);
   const total = rowValues(income, /^Grand total/);
   rowValues(shares, /^SFC share/).forEach((share, column) => assert.equal(share, (num(sfc[column]) / num(total[column]) * 100).toFixed(1)));
 });

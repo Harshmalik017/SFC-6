@@ -86,15 +86,17 @@ test("long multi-page tables repeat titles and keep urban labels and content ins
   assert.ok(drawn.some((item) => item.text.includes("Ward 75")));
 });
 
-test("PDF money values and units use crore while counts and percentages keep their source interpretation", () => {
+test("PDF money values, units, counts and percentages retain source interpretation", () => {
   const table = {
     id: "currency", title: "Amounts", cat: "Human Resources", src: "", unit: "Mixed units", cols: ["2024-25"],
     rows: [["Rupees", "₹"], ["Thousands", "₹ thousand"], ["Lakhs", "₹ lakh"], ["People", "Number"], ["Share", "%"]],
     data: [["12500000"], ["12500"], ["125"], ["125"], ["25"]],
   };
   const { drawn } = capturePdf({ title: "Currency", levelLabel: "GP", levelSlug: "gram-panchayat", counts: {}, tables: [table] });
-  assert.equal(drawn.filter((item) => item.text === "1.25").length, 3);
-  assert.equal(drawn.filter((item) => item.text === "INR  Cr.").length, 3);
+  assert.ok(drawn.some((item) => item.text === "12500000"));
+  assert.ok(drawn.some((item) => item.text === "12500"));
+  assert.ok(drawn.some((item) => item.text === "INR  thousand"));
+  assert.ok(drawn.some((item) => item.text === "INR  lakh"));
   assert.ok(drawn.some((item) => item.text === "125"));
   assert.ok(drawn.some((item) => item.text === "25%"));
   const mixed = {
@@ -103,7 +105,7 @@ test("PDF money values and units use crore while counts and percentages keep the
     rows: ["Total"], data: [["200", "150", "12500000", "200", "12500000"]],
   };
   const result = capturePdf({ title: "Mixed columns", levelLabel: "GP", levelSlug: "gram-panchayat", counts: {}, tables: [mixed] });
-  assert.equal(result.drawn.filter((item) => item.text === "1.25").length, 2, "Column units must survive wide-table panel splitting");
+  assert.equal(result.drawn.filter((item) => item.text === "12500000").length, 2, "Values must survive wide-table panel splitting");
   assert.ok(result.drawn.some((item) => item.text === "200"));
 });
 

@@ -10,17 +10,24 @@ export type ApiLocationIndex = {
   generatedAt: string[];
   pages: Partial<Record<EntityId, { nextCursor: string | null; returned: number }>>;
 };
-export const apiEntityPath = (type: EntityId, id: string) => `/factsheet/${type}/${encodeURIComponent(id)}`;
+export const apiEntityPath = (type: EntityId, id: string, district?: string) =>
+  `/factsheet/${type}/${encodeURIComponent(id)}${district ? `?${new URLSearchParams({ district })}` : ""}`;
 export const apiDistrictPath = (district: string) => `/district/${encodeURIComponent(district)}`;
 export const locationSlug = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
 export function apiIdentity(path: string) {
-  const match = /^\/factsheet\/([^/]+)\/([^/]+)$/.exec(path);
+  const [pathname, search = ""] = path.split("?");
+  const match = /^\/factsheet\/([^/]+)\/([^/]+)$/.exec(pathname);
   if (!match || !isEntityId(match[1])) return undefined;
+  const params = new URLSearchParams(search);
+  if (params.getAll("district").length > 1 || (params.has("district") && !params.get("district")?.trim())) {
+    throw new PrapatraApiError(400, "BAD_REQUEST", "This location link is invalid. Find the location again using the location explorer.");
+  }
   let entityId: string;
   try { entityId = decodeURIComponent(match[2]); } catch { throw new PrapatraApiError(400, "BAD_REQUEST", "This location link is invalid. Find the location again using the location explorer."); }
   if (!entityId.trim()) throw new PrapatraApiError(400, "BAD_REQUEST", "Select a local body using the location explorer.");
-  return { entityType: match[1], entityId };
+  const district = params.get("district");
+  return { entityType: match[1], entityId, ...(district ? { district } : {}) };
 }
 
 export const nikayLabel = (type?: string) => NIKAY_TYPES.some((value) => value === type)
@@ -30,10 +37,10 @@ export const nikayLabel = (type?: string) => NIKAY_TYPES.some((value) => value =
 export function buildApiLocationIndex(responses: PrapatraResponse[]): ApiLocationIndex {
   const seen = new Set<string>();
   const locations = responses.flatMap((response) => response.data.map(({ entity }) => {
-    const key = `${entity.entityType}:${entity.entityId}`;
+    const key = JSON.stringify([entity.entityType, entity.district.toLocaleLowerCase(), entity.entityId]);
     if (entity.entityType !== response.entityType || seen.has(key)) throw new Error("Duplicate API location or mismatched entity type; no identity was selected.");
     seen.add(key);
-    return { entity, path: apiEntityPath(entity.entityType, entity.entityId), parentEntityId: entity.parentEntityId };
+    return { entity, path: apiEntityPath(entity.entityType, entity.entityId, entity.district), parentEntityId: entity.parentEntityId };
   }));
   return {
     locations,
@@ -51,8 +58,9 @@ export function buildApiLocationIndex(responses: PrapatraResponse[]): ApiLocatio
 export function resolveApiLocation(index: ApiLocationIndex, path: string) {
   const identity = apiIdentity(path);
   if (identity) {
-    const location = index.locations.find(({ entity }) => entity.entityId === identity.entityId && entity.entityType === identity.entityType);
-    return location ? { kind: "entity" as const, location } : { kind: "unavailable" as const, message: "No department record was found for this local body. Find it again using the location explorer." };
+    const matches = index.locations.filter(({ entity }) => entity.entityId === identity.entityId && entity.entityType === identity.entityType &&
+      (!identity.district || entity.district.toLocaleLowerCase() === identity.district.toLocaleLowerCase()));
+    return matches.length === 1 ? { kind: "entity" as const, location: matches[0] } : { kind: "unavailable" as const, message: "This local body could not be identified uniquely. Find it again using the location explorer." };
   }
   const parts = path.split("/").slice(1).map(decodeURIComponent);
   const district = index.districts.filter((name) => locationSlug(name) === locationSlug(parts[1] ?? ""));

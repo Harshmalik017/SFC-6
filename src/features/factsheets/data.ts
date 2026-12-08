@@ -65,7 +65,7 @@ export function buildFactsheetData(
   return {
     tables, source, warnings: [...new Set(warnings)], district: matched[0].entity.district,
     bodies: matched.map((data) => ({
-      name: data.entity.name, path: apiEntityPath(data.entity.entityType, data.entity.entityId),
+      name: data.entity.name, path: apiEntityPath(data.entity.entityType, data.entity.entityId, data.entity.district),
       type: ENTITY_DOMAINS[data.entity.entityType].label, forms: data.forms.length,
     })),
   };

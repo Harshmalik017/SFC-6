@@ -3,7 +3,6 @@ import { autoTable, type HookData } from "jspdf-autotable";
 import { CATS, formatFactValue, nr, type Cat, type Tbl, type View } from "../model";
 import type { Counts } from "@/lib/domain/numbers";
 import { installIndicText } from "./pdf-indic-text";
-import { displayUnit, unitForColumn } from "@/lib/domain/currency";
 import { categoryHeading } from "../headings";
 import type { PrapatraLanguage } from "@/lib/api/prapatra-types";
 
@@ -244,17 +243,13 @@ export function createFactsheetPdf({ title, levelLabel, levelSlug, view, tables,
       autoTable(doc, {
         startY: cursorY + headingHeight,
         margin: { left: margin, right: margin, top: 35 + headingHeight, bottom: 19 },
-        head: [["Indicator", "Unit", ...table.cols.map((column, index) => {
-          const unit = unitForColumn(table.unit, table.columnKeys[table.columnOffset + index], table.columnKeys);
-          return text(unit !== table.unit ? `${column} (${displayUnit(unit, category)})` : column);
-        })]],
+        head: [["Indicator", "Unit", ...table.cols.map((column) => text(column))]],
         body: rows.map((row, rowIndex) => [
           text([row.l, table.contexts?.[rowIndex]].filter(Boolean).join("\n")),
-          text(displayUnit(row.u ?? table.unit, category)),
+          text(row.u ?? table.unit),
           ...table.cols.map((column, index) => text(formatFactValue(
             table.data?.[rowIndex]?.[index] ?? counts[`${row.l}::${column}`] ?? (table.columnOffset + index === 0 ? counts[row.l] : undefined) ?? "-",
-            unitForColumn(row.u ?? table.unit, table.columnKeys[table.columnOffset + index], table.columnKeys),
-            category,
+            row.u ?? table.unit,
           ))),
         ]),
         theme: "plain",

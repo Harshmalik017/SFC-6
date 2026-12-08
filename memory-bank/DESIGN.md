@@ -23,7 +23,7 @@
 - Export the same mixed visual design regardless of category visibility, including all factsheet indicators with automatic A4 pagination. Measure bilingual headings and panels instead of clipping content or enforcing a four-page maximum. Exclude navigation, Retry and operational error notices.
 - Share metric selection and chart geometry between responsive SVG and vector PDF. Keep missing periods as gaps; retain all available years. Long/unrepresentable layouts fail explicitly, never clip or shrink below readable fonts.
 - Summary PDF preserves source labels and links conceptually to screen calculation detail; full definitions are also searchable metadata. The retained full-table renderer preserves its existing source/calculation cards and wide-column panels for compatibility.
-- Keep normalized units/percentage labels and distinguish snapshots from annual series. Coverage brackets do not mean certified statewide completeness.
+- Keep source units and percentage labels and distinguish snapshots from annual series. Coverage brackets do not mean certified statewide completeness.
 - Keep locally hosted Hind regular/bold fonts and their OFL license.
 - Hindi requires Fontkit GSUB/GPOS shaping and vector outlines, plus an invisible Unicode layer for search/copy. A Unicode font alone is insufficient.
 

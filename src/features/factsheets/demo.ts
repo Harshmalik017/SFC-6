@@ -70,9 +70,49 @@ function jilaIncome(entry: Entry) {
   });
 }
 
+function documentedIncome(entry: Entry, labels: string[]) {
+  const { rows, data } = entry;
+  const index = (label: string) => rows.findIndex((row) => row.l === label);
+  const indices = labels.map(index);
+  if (indices.some((value) => value < 0)) return false;
+  const [tax, feesA, feesB, fees, own, state, central, commission, other, grants, grand] = indices;
+  const unit = unitOf(entry, grand);
+  const sumRange = (start: number, end: number, column: number) =>
+    sumOf(entry, Array.from({ length: end - start }, (_, offset) => start + offset), column, unit);
+  const put = (row: number, column: number, value: number) => { data[row][column] = money(value, unit); };
+  const putRange = (row: number, start: number, column: number) => {
+    if (start < row) put(row, column, sumRange(start, row, column));
+  };
+  entry.keys.forEach((_, c) => {
+    putRange(tax, 0, c);
+    putRange(feesA, tax + 1, c);
+    putRange(feesB, feesA + 1, c);
+    put(fees, c, num(data[feesA][c]) + num(data[feesB][c]));
+    put(own, c, num(data[tax][c]) + num(data[fees][c]));
+    putRange(state, own + 1, c);
+    putRange(central, state + 1, c);
+    putRange(commission, central + 1, c);
+    putRange(other, commission + 1, c);
+    put(grants, c, [state, central, commission, other].reduce((sum, row) => sum + num(data[row][c]), 0));
+    put(grand, c, num(data[own][c]) + num(data[grants][c]) + sumRange(grants + 1, grand, c));
+  });
+  return true;
+}
+
 // A total is the sum of the rows directly above it (back to the previous total); a grand total is the sum of those totals.
 function applyTotals(entry: Entry) {
   const { rows, keys, data } = entry;
+  if (entry.table.id === "gram-panchayat-form-3" && documentedIncome(entry, [
+    "Total (1) – tax revenue", "Total (2 Ka)", "Total (2 Kha)", "Total (2 Ka + Kha)", "Total (1 + 2)",
+    "Total (Ka) – state grants", "Total (Kha) – central grants", "Total (Ga) – Finance Commission grants",
+    "Total (Gha) – other grants", "Total grants (Ka+Kha+Ga+Gha)", "Grand total (1 to 8)",
+  ])) return;
+  if (entry.table.id === "jila-panchayat-form-3" && documentedIncome(entry, [
+    "Tax revenue - total", "Non-tax revenue (a) - total", "Non-tax revenue (b) - total",
+    "Non-tax revenue (a+b) - total", "Own-source income (1+2) - total", "State grant - total",
+    "Central grant - total", "CFC grant - total", "National/international grant - total",
+    "Total grants (a+b+c+d)", "Grand total (1 to 7)",
+  ])) return;
   if (rows.some((row) => /^Own revenue total/i.test(row.l))) return jilaIncome(entry);
   let grandIndex = -1;
   rows.forEach((row, index) => { if (isGrand(row.l)) grandIndex = index; });
@@ -119,10 +159,10 @@ function usedWithinReceived(entry: Entry) {
 function grantBalance(entry: Entry) {
   const { rows, keys, data, table } = entry;
   const at = (pattern: RegExp) => rows.findIndex((row) => pattern.test(row.l));
-  const [received, balance, total, subtotal, other] = [/^Amount received/i, /^(Balance|अवशेष)/i, /^(Total expenditure|योग)/i, /^Subtotal/i, /^Other expenses/i].map(at);
-  if (received !== 0 || balance < 0 || keys.some((key) => key.includes("."))) return;
+  const [received, balance, total, subtotal, other] = [/^(Amount|Funds) received/i, /^(Balance|अवशेष)/i, /^(Total expenditure|Total \(2\).*expenditure|योग)/i, /^(?:Subtotal|Operation expenses - subtotal)/i, /^Other expenses/i].map(at);
+  if (received !== 0 || balance < 0 || total < 0 || keys.some((key) => key.includes("."))) return false;
   const special = new Set([received, balance, total, subtotal, other]);
-  const items = rows.map((_, index) => index).filter((index) => !special.has(index));
+  const items = rows.map((_, index) => index).filter((index) => !special.has(index) && !/^total\b/i.test(rows[index].l));
   const unit = unitOf(entry, received);
   keys.forEach((key, c) => {
     const receivedValue = num(data[received][c]);
@@ -132,12 +172,18 @@ function grantBalance(entry: Entry) {
     const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
     items.forEach((index, position) => { data[index][c] = money((spent - otherValue) * weights[position] / weightTotal, unit); });
     const itemTotal = sumOf(entry, items, c, unit);
+    const subgroup = at(/^Total \(i to vi\)$/i);
+    if (subgroup >= 0) data[subgroup][c] = money(sumOf(entry, items.filter((index) => index >= subgroup - 6 && index < subgroup), c, unit), unit);
     if (other >= 0) data[other][c] = money(otherValue, unit);
-    if (subtotal >= 0) data[subtotal][c] = money(itemTotal, unit);
+    if (subtotal >= 0) {
+      const start = at(/^Honorarium to panchayat representatives$/i);
+      if (start >= 0 && start < subtotal) data[subtotal][c] = money(sumOf(entry, items.filter((index) => index >= start && index < subtotal), c, unit), unit);
+    }
     const totalSpent = itemTotal + (other >= 0 ? num(data[other][c]) : 0);
     if (total >= 0) data[total][c] = money(totalSpent, unit);
     data[balance][c] = money(receivedValue - totalSpent, unit);
   });
+  return true;
 }
 
 // Spending stays below income for the same body and year.
@@ -327,8 +373,7 @@ export function demoTables(tables: Tbl[]): Tbl[] {
     population(entry);
     if (!entry.annual) continue;
     usedWithinReceived(entry);
-    grantBalance(entry);
-    applyTotals(entry);
+    if (!grantBalance(entry)) applyTotals(entry);
   }
   spendingWithinIncome(entries);
   derivedPercentages(entries);

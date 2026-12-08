@@ -102,6 +102,7 @@ const LABELS: Record<string, string> = {
   "Table view": "तालिका दृश्य",
   "Close table view": "तालिका दृश्य बंद करें",
   "Complete form": "पूर्ण प्रपत्र",
+  "Blank example layouts; labels may vary by location. No reported values.": "रिक्त उदाहरण प्रारूप; स्थान के अनुसार विवरण बदल सकते हैं। कोई वास्तविक आंकड़े नहीं हैं।",
   "Close forms": "प्रपत्र बंद करें",
   "Close factsheet format": "तथ्यपत्र प्रारूप बंद करें",
   Category: "श्रेणी",
@@ -303,9 +304,16 @@ export function formTranslations(form: PrapatraForm): Translation[] {
 export function factsheetTranslator(tables: Pick<Tbl, "translations">[], language: PrapatraLanguage = "both") {
   const normalize = (value: string) => value.replace(/\bYearly\b/g, "Annual").replace(/\byearly\b/g, "annual");
   const dictionary = new Map<string, string>();
+  const compactDictionary = new Map<string, string | null>();
+  const sections = new Map(Object.entries(SECTIONS).map(([hi, en]) => [hi.replace(/\s+/g, ""), normalize(en)]));
   const add = ({ en, hi }: Translation) => {
-    if (language === "en") dictionary.set(hi, normalize(en));
-    if (language === "hi") dictionary.set(normalize(en), hi);
+    const source = language === "en" ? hi : normalize(en);
+    const target = language === "en" ? normalize(en) : hi;
+    if (language === "both") return;
+    dictionary.set(source, target);
+    const compact = source.replace(/\s+/g, "");
+    const existing = compactDictionary.get(compact);
+    compactDictionary.set(compact, existing === undefined || existing === target ? target : null);
   };
   Object.entries(SECTIONS).forEach(([hi, en]) => add({ en, hi }));
   tables.flatMap((table) => table.translations ?? []).forEach(add);
@@ -313,8 +321,11 @@ export function factsheetTranslator(tables: Pick<Tbl, "translations">[], languag
   const translate = (input: string): string => {
     const value = normalize(input);
     if (language === "both") return value;
-    const exact = dictionary.get(value);
+    const compact = value.replace(/\s+/g, "");
+    const exact = dictionary.get(value) ?? (language === "en" ? sections.get(compact) : undefined) ?? compactDictionary.get(compact);
     if (exact) return exact;
+    const snapshot = /^(.*?)\s*\((\d{1,2})\s*मार्च\s*(\d{4})\s*की\s*स्थिति\)$/.exec(value);
+    if (language === "en" && snapshot) return `${translate(snapshot[1].trim())} (as at ${snapshot[2]} March ${snapshot[3]})`;
     const format = /^(.*?) \(Format\)$/.exec(value);
     if (format) return `${translate(format[1])} (${language === "hi" ? "प्रारूप" : "Format"})`;
     const numbered = /^(\d+\.\s*|Form \d+:\s*)(.+)$/.exec(value);

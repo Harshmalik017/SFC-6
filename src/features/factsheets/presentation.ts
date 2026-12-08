@@ -1,6 +1,5 @@
 import { FACTSHEET_YEARS, nr, type Cat, type Tbl } from "./model";
 import { numericValue, type Counts } from "@/lib/domain/numbers";
-import { unitForColumn } from "@/lib/domain/currency";
 
 export type Observation = {
   period: string;
@@ -125,7 +124,7 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
         });
         const metric: Metric = {
           id: `${table.id}:${rowIndex}:${dimension}`, indicatorId: `${table.id}:${rowIndex}`,
-          label, context: table.contexts?.[rowIndex], unit: annual ? unitForColumn(u ?? table.unit, keys.find((key) => /^\d{4}-\d{2}(?:\.|$)/.test(key) && key.slice(7) === dimension)!, keys) : u ?? table.unit,
+          label, context: table.contexts?.[rowIndex], unit: u ?? table.unit,
           source: table.sourceLabel ?? table.src, category: table.cat, annual, dimension: dimension.replace(/^\./, "").replace(/_/g, " "),
           observations,
         };
@@ -135,7 +134,7 @@ export function buildPresentation(tables: Tbl[], counts: Counts = {}, forPdf = f
     // Calculations retain source rows even when Other items collapse in the presentation.
     sourceMetrics.push(...rawMetrics);
     const visibleMetrics = table.id === "gram-panchayat-form-5"
-      ? rawMetrics.filter((metric) => metric.label !== "Total (1 to 12)")
+      ? rawMetrics.filter((metric) => !/^(?:Grand )?total \(1 to 12\)$/i.test(metric.label))
       : table.id === "nagar-nikay-form-6"
         ? rawMetrics.filter((metric) => !/^(?:grand\s+total|sub-?total|total)\b/i.test(metric.label)) : rawMetrics;
     const tableMetrics = combineItemTotals(visibleMetrics);

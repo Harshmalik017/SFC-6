@@ -8,8 +8,9 @@ import { resolve, type Level, type View } from "@/features/factsheets/model";
 import type { Counts } from "@/lib/domain/numbers";
 import { factsheetSections } from "./sections";
 import { FactsheetViewSwitcher } from "./factsheet-view-switcher";
+import type { PrapatraEntity } from "@/lib/api/prapatra-types";
 type Crumb = { label: string; href?: string };
-export function Factsheet({ level, title, crumbs, view = "rural", counts = {}, dataPath, children }: { level: Level; title: string; crumbs: Crumb[]; view?: View; counts?: Counts; dataPath?: string; children?: React.ReactNode }) {
+export function Factsheet({ level, title, crumbs, view = "rural", counts = {}, dataPath, entity, children }: { level: Level; title: string; crumbs: Crumb[]; view?: View; counts?: Counts; dataPath?: string; entity?: PrapatraEntity; children?: React.ReactNode }) {
   const { tables } = resolve(level, view);
   const palette = level.theme ?? { hero: "from-orange-600 via-orange-500 to-amber-400", pill: "bg-amber-100 text-amber-950 ring-amber-200", accent: "text-amber-300", heading: "text-orange-800", card: "from-amber-300/20 via-orange-100/55 to-[#fffaf0]", glow: "shadow-orange-500/15" };
   const isDistrict = level.slug === "district";
@@ -38,7 +39,7 @@ export function Factsheet({ level, title, crumbs, view = "rural", counts = {}, d
         </div>
       </div>
       {children}
-      <CatFilter key={`${dataPath ?? level.slug}-${view}`} title={title} tables={tables} counts={counts} sections={sections} theme={palette} actions={<FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={counts} />} />
+      <CatFilter key={`${dataPath ?? level.slug}-${view}`} title={title} tables={tables} counts={counts} sections={sections} theme={palette} entity={entity} actions={<FactsheetPdfButton title={title} levelLabel={level.label} levelSlug={level.slug} view={view} tables={tables} counts={counts} />} />
     </div>
   );
 }

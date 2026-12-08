@@ -3,7 +3,6 @@ import { buildPresentation, chartGeometry, donutSlices, latestObservation, metri
 import { formatFactValue } from "../model";
 import { installIndicText } from "./pdf-indic-text";
 import { drawFactsheetCategoryIcon, drawFactsheetIcon, palettes, type FactsheetPdfOptions } from "./factsheet-pdf";
-import { amountForDisplay, displayUnit, formatAmount } from "@/lib/domain/currency";
 import { categoryHeading } from "../headings";
 import { factsheetTranslator } from "../language";
 
@@ -85,8 +84,7 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
       doc.setDrawColor("#d6cbb9"); doc.setLineWidth(0.15);
       doc.line(px(48), ordinate, px(364), ordinate);
       doc.setTextColor(...palette.text); doc.setFont(font, "normal"); doc.setFontSize(8);
-      const amount = amountForDisplay(value, panel.unit, panel.category);
-      doc.text(amount.toLocaleString("en-IN", { maximumFractionDigits: 2 }), px(43), ordinate + 0.8, { align: "right" });
+      doc.text(value.toLocaleString("en-IN", { maximumFractionDigits: 2 }), px(43), ordinate + 0.8, { align: "right" });
     }
     if (panel.years.length > 8) throw new Error("This reporting range needs a wider chart to keep every year readable. No years have been removed from the export.");
     panel.years.forEach((year, index) => {
@@ -115,12 +113,12 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
       doc.setLineDashPattern([], 0);
     });
   };
-  const panelTitle = (panel: SummaryPanel) => `${localize(panel.title)} (${localize(displayUnit(panel.unit, panel.category))})`;
+  const panelTitle = (panel: SummaryPanel) => `${localize(panel.title)} (${localize(panel.unit)})`;
   const panelValues = (panel: SummaryPanel) => panel.metrics.map((metric, index) => {
     const item = latestObservation(metric);
-    const value = item ? `${localize(item.period)}: ${localize(formatFactValue(item.display, metric.unit, metric.category))}` : localize("No reported value");
+    const value = item ? `${localize(item.period)}: ${localize(formatFactValue(item.display, metric.unit))}` : localize("No reported value");
     const share = panel.kind === "donut" ? ` (${donutSlices(panel)[index].percentage.toFixed(1)}%)` : "";
-    return `${panel.chart ? `${index + 1}. ` : ""}${localize(metric.label)} - ${value}${share}${panel.unit === "Source units" ? ` ${localize(displayUnit(metric.unit, metric.category))}` : ""}`;
+    return `${panel.chart ? `${index + 1}. ` : ""}${localize(metric.label)} - ${value}${share}${panel.unit === "Source units" ? ` ${localize(metric.unit)}` : ""}`;
   });
   const panelHeight = (panel: SummaryPanel) => Math.max(50, 18 + textHeight(panelTitle(panel), 80, 9, true)
     + (panel.chart ? 28 : 0) + panelValues(panel).reduce((sum, value) => sum + textHeight(value, 86) + 1, 0));
@@ -170,7 +168,7 @@ export function createSummaryPdf(options: FactsheetPdfOptions) {
 
   const cardValue = (metric: typeof summary.cards[number]) => {
     const item = latestObservation(metric);
-    return `${localize(formatAmount(item?.display ?? "-", metric.unit, metric.category))} ${localize(displayUnit(metric.unit, metric.category))} | ${localize(item?.period ?? "")}`;
+    return `${localize(formatFactValue(item?.display ?? "-", metric.unit))} ${localize(metric.unit)} | ${localize(item?.period ?? "")}`;
   };
   let cursorY = 58;
   for (let index = 0; index < summary.cards.length; index += 3) {

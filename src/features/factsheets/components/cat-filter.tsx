@@ -12,8 +12,9 @@ import { SectionHeading } from "./section-heading";
 import { FormViewButton } from "./form-view-button";
 import { formRefs } from "../form-refs";
 import { useFactsheetLanguage } from "./factsheet-language";
+import type { PrapatraEntity } from "@/lib/api/prapatra-types";
 const CI: Record<string, typeof Layers> = CATEGORY_ICONS;
-export function CatFilter({ sections, theme, actions, tables, counts, title }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme; actions?: React.ReactNode; tables?: Tbl[]; counts?: Counts; title?: string }) {
+export function CatFilter({ sections, theme, actions, tables, counts, title, entity }: { sections: { cat: string; node: React.ReactNode }[]; theme: Theme; actions?: React.ReactNode; tables?: Tbl[]; counts?: Counts; title?: string; entity?: PrapatraEntity }) {
   const { language, text } = useFactsheetLanguage();
   const categoryLabel = (category: string) => categoryHeading(category, tables ?? [], language);
   const [selected, setSelected] = useState(() => sections.map((section) => section.cat));
@@ -57,7 +58,7 @@ export function CatFilter({ sections, theme, actions, tables, counts, title }: {
           </details>
         </div>
         <div className="flex flex-wrap items-start justify-end gap-2 self-end">
-          {tables && <FormViewButton title={title ?? "Factsheet"} refs={formRefs(tables)} />}
+          {tables && <FormViewButton title={title ?? "Factsheet"} refs={formRefs(tables)} entity={entity} />}
           {actions}
         </div>
       </div>

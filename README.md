@@ -14,12 +14,13 @@ Copy `.env.example` to `.env.local` (or `.env`) and configure department API acc
 
 ```text
 SFC_API_BASE_URL=https://sfcapi.onwork.co.in:8082
-SFC_API_TOKEN=<department bearer token>
+SFC_API_USERNAME=<department API username>
+SFC_API_PASSWORD=<department API password>
 SFC_API_TIMEOUT_MS=15000
 SFC_API_CACHE_TTL_SECONDS=60
 ```
 
-Never commit the token or expose it through `NEXT_PUBLIC_` variables.
+Never commit credentials or expose them through `NEXT_PUBLIC_` variables. The server logs in and retries once with a new token after an expired-token response. An administrator-managed `SFC_API_TOKEN` remains supported when username and password are not set.
 
 ```text
 npm run dev
