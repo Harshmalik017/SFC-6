@@ -15,6 +15,24 @@ export const apiEntityPath = (type: EntityId, id: string, district?: string) =>
 export const apiDistrictPath = (district: string) => `/district/${encodeURIComponent(district)}`;
 export const locationSlug = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
+export function uniqueZilaForDistrict(index: ApiLocationIndex | undefined, district: string) {
+  if (index?.pages["jila-panchayat"]?.nextCursor !== null) return undefined;
+  const matches = index.locations.filter((location) =>
+    location.entity.entityType === "jila-panchayat" &&
+    location.entity.district.trim().toLocaleLowerCase() === district.trim().toLocaleLowerCase());
+  if (matches.length === 1) return matches[0];
+  const namedMatches = matches.filter(({ entity }) =>
+    entity.name.trim().toLocaleLowerCase() === district.trim().toLocaleLowerCase());
+  return namedMatches.length === 1 ? namedMatches[0] : undefined;
+}
+
+export function explorerDestination(view: "rural" | "urban", zilaPath: string, second: string, bodyPath: string) {
+  if (!zilaPath) return "";
+  if (bodyPath) return bodyPath;
+  if (view === "urban") return "";
+  return second.startsWith("/factsheet/") ? second : second ? "" : zilaPath;
+}
+
 export function apiIdentity(path: string) {
   const [pathname, search = ""] = path.split("?");
   const match = /^\/factsheet\/([^/]+)\/([^/]+)$/.exec(pathname);
@@ -38,7 +56,8 @@ export function buildApiLocationIndex(responses: PrapatraResponse[]): ApiLocatio
   const seen = new Set<string>();
   const locations = responses.flatMap((response) => response.data.map(({ entity }) => {
     const key = JSON.stringify([entity.entityType, entity.district.toLocaleLowerCase(), entity.entityId]);
-    if (entity.entityType !== response.entityType || seen.has(key)) throw new Error("Duplicate API location or mismatched entity type; no identity was selected.");
+    if (entity.entityType !== response.entityType) throw new PrapatraApiError(502, "INVALID_RESPONSE", "The department returned a location of the wrong type. Contact the portal administrator.");
+    if (seen.has(key)) throw new PrapatraApiError(502, "DUPLICATE_ID", "The department returned duplicate local-body IDs. These locations cannot be identified safely; contact the portal administrator.");
     seen.add(key);
     return { entity, path: apiEntityPath(entity.entityType, entity.entityId, entity.district), parentEntityId: entity.parentEntityId };
   }));

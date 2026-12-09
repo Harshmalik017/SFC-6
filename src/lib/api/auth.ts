@@ -49,12 +49,17 @@ export async function accessToken(config: Config, key: string, signal: AbortSign
       } catch {
         throw new PrapatraApiError(502, "INVALID_AUTH_RESPONSE", "Department data access could not be authenticated. Contact the portal administrator.");
       }
-      if (typeof payload !== "object" || payload === null || !("token" in payload) || typeof payload.token !== "string" || !payload.token.trim()) {
+      if (typeof payload !== "object" || payload === null || ("success" in payload && payload.success !== true)) {
+        throw new PrapatraApiError(502, "INVALID_AUTH_RESPONSE", "Department data access could not be authenticated. Contact the portal administrator.");
+      }
+      const data = "data" in payload ? payload.data : payload;
+      if (typeof data !== "object" || data === null || !("token" in data) || typeof data.token !== "string" || !data.token.trim() ||
+        ("requiresTwoFactor" in data && data.requiresTwoFactor === true)) {
         throw new PrapatraApiError(502, "INVALID_AUTH_RESPONSE", "Department data access could not be authenticated. Contact the portal administrator.");
       }
       if (tokens.size >= MAX_TOKENS) tokens.delete(tokens.keys().next().value!);
-      tokens.set(key, payload.token);
-      return payload.token;
+      tokens.set(key, data.token);
+      return data.token;
     })();
     logins.set(key, login);
     const pending = login;

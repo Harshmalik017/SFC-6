@@ -3,6 +3,7 @@ import { ENTITY_DOMAINS, type EntityId } from "../../lib/domain/entity-domain";
 import { aggregateTables, bodyTables, compactTables, validateBody } from "./indicators";
 import type { Tbl, View } from "./model";
 import type { PrapatraEntityData, PrapatraResponse } from "../../lib/api/prapatra-types";
+import { PrapatraApiError } from "../../lib/api/errors";
 
 export type FactsheetScope = {
   path: string;
@@ -33,10 +34,10 @@ export function buildFactsheetData(
     const seen = new Set<string>();
     for (const data of pages[0].data) {
       if (data.entity.entityType !== type) throw new Error("The API returned a body of the wrong entity type.");
-      if (seen.has(data.entity.entityId)) throw new Error(`Duplicate API body ${data.entity.entityId}; approval/revision metadata is required before selecting a record.`);
+      if (seen.has(data.entity.entityId)) throw new PrapatraApiError(502, "DUPLICATE_ID", "The department returned duplicate local-body IDs. This factsheet cannot be calculated safely; contact the portal administrator.");
       seen.add(data.entity.entityId);
       if (scope.target && data.entity.entityId !== scope.target.entityId) throw new Error("The API returned an entity ID different from the requested factsheet.");
-      if (scope.district && data.entity.district !== scope.district) throw new Error("The API returned a body outside the requested district.");
+      if (scope.district && data.entity.district.toLocaleLowerCase() !== scope.district.toLocaleLowerCase()) throw new Error("The API returned a body outside the requested district.");
       warnings.push(...validateBody(data, scope.forms));
       matched.push(data);
     }

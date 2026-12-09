@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { loadTs } from "./helpers/load-ts.mjs";
 
 const { parsePrapatraQuery } = loadTs("src/lib/api/query.ts");
-const { loadFactsheet } = loadTs("src/features/factsheets/server.ts");
+const { loadFactsheet, AmbiguousDistrictFactsheetError } = loadTs("src/features/factsheets/server.ts");
 const { fetchPrapatraPage } = loadTs("src/lib/api/prapatra-client.ts");
 const { fetchAllPrapatraData } = loadTs("src/lib/api/prapatra-client.ts");
 const { filtersFromQuery, queryFor } = loadTs("src/features/reports/filters.ts");
 const { parsePrapatraResponse } = loadTs("src/lib/api/prapatra-types.ts");
+const { buildFactsheetData } = loadTs("src/features/factsheets/data.ts");
 const { apiConfig } = loadTs("src/lib/api/config.ts");
+const { accessToken, authKey } = loadTs("src/lib/api/auth.ts");
 const { reportApiFailure, PrapatraApiError } = loadTs("src/lib/api/errors.ts");
 
 test("handled department failures warn without triggering a console error and retain the visitor notice", (t) => {
@@ -128,6 +130,88 @@ test("canonical factsheets use exactly the requested body without statewide disc
   }
 });
 
+test("multiple district own-account records require an explicit choice and exact-ID loading", async (t) => {
+  const config = {
+    SFC_API_BASE_URL: "https://district-selection.invalid",
+    SFC_API_TOKEN: "synthetic-token",
+    SFC_API_CACHE_TTL_SECONDS: "0",
+    SFC_API_USERNAME: undefined,
+    SFC_API_PASSWORD: undefined,
+  };
+  const previous = Object.fromEntries(Object.keys(config).map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  for (const [key, value] of Object.entries(config)) {
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+  const records = ["one", "two"].map((id) => ({
+    entity: { entityId: id, entityType: "jila-panchayat", name: `Body ${id}`, district: "Example" }, forms: [],
+  }));
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const id = new URL(input).searchParams.get("EntityId");
+    const data = id ? records.filter((record) => record.entity.entityId === id) : records;
+    return Response.json({
+      entityType: "jila-panchayat", data, page: { pageSize: 200, returned: data.length, nextCursor: null },
+      generatedAt: "2026-11-03T11:34:00+05:30",
+    });
+  });
+  let choices;
+  await assert.rejects(() => loadFactsheet("/district/Example", "rural"), (error) => {
+    assert.ok(error instanceof AmbiguousDistrictFactsheetError);
+    assert.equal(error.code, "AMBIGUOUS_DISTRICT");
+    choices = error.choices;
+    return true;
+  });
+  assert.deepEqual(choices.map((choice) => choice.name), ["Body one", "Body two"]);
+  const selected = await loadFactsheet(choices[0].path, "rural");
+  assert.equal(selected.entity.entityId, "one");
+  records[1].entity.entityId = "one";
+  await assert.rejects(() => loadFactsheet("/district/Example", "rural"), (error) => error.code === "DUPLICATE_ID");
+});
+
+test("upstream form supersets are limited to the requested forms without changing their values or page", async (t) => {
+  const config = {
+    SFC_API_BASE_URL: "https://form-superset.invalid",
+    SFC_API_TOKEN: "synthetic-token",
+    SFC_API_CACHE_TTL_SECONDS: "60",
+    SFC_API_USERNAME: undefined,
+    SFC_API_PASSWORD: undefined,
+  };
+  const previous = Object.fromEntries(Object.keys(config).map((key) => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  for (const [key, value] of Object.entries(config)) {
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+  const forms = [1, 2, 3].map((formNo) => ({
+    formNo, title: `Synthetic form ${formNo}`, unit: "COUNT",
+    columns: [{ key: "value", label: "Value" }],
+    items: [{ head: "", subHead: null, label: "Synthetic measure", values: { value: formNo === 1 ? 0 : null } }],
+  }));
+  const page = { pageSize: 1, returned: 1, nextCursor: "synthetic-next" };
+  const payload = {
+    entityType: "gram-panchayat", generatedAt: "2026-11-03T11:34:00+05:30",
+    data: [{ entity: { entityId: "selected-body", name: "Synthetic body", district: "Bareilly" }, forms }],
+    page,
+  };
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json(payload));
+  const selected = await fetchPrapatraPage("gram-panchayat", { forms: [1, 3], pageSize: 1 });
+  assert.deepEqual(selected.data[0].forms.map((form) => form.formNo), [1, 3]);
+  assert.deepEqual(selected.data[0].forms.map((form) => form.items[0].values), [{ value: 0 }, { value: null }]);
+  assert.deepEqual(selected.page, page);
+  const cached = await fetchPrapatraPage("gram-panchayat", { forms: [1, 3], pageSize: 1 });
+  assert.deepEqual(cached, selected);
+  assert.equal(fetch.mock.callCount(), 1);
+  const unfiltered = await fetchPrapatraPage("gram-panchayat", { pageSize: 1 });
+  assert.deepEqual(unfiltered.data[0].forms.map((form) => form.formNo), [1, 2, 3]);
+});
+
 test("shared report links restore filters, cursor and timezone without losing false booleans", () => {
   const { filters, cursor } = filtersFromQuery("entityType=nagar-nikay&district=Bareilly&forms=5&lang=en&includeZero=false&cursor=next&updatedSince=2026-11-03T10%3A00%3A00Z");
   assert.equal(filters.language, "en");
@@ -175,11 +259,45 @@ test("documented null labels, headings and units are parsed without inventing ar
   assert.throws(() => parsePrapatraResponse(response), /valid page metadata/);
 });
 
-test("documented login is shared and renewed once after an expired token", async () => {
+test("Hindi Nagar Nikay classifications are normalized without accepting unknown classifications", () => {
+  const body = {
+    entityType: "nagar-nikay", generatedAt: "2026-11-03T11:34:00+05:30",
+    page: { pageSize: 1, returned: 1, nextCursor: null },
+    data: [{ entity: { entityId: "test", name: "Synthetic body", district: "Example" }, forms: [] }],
+  };
+  for (const [source, expected] of [
+    ["नगर निगम", "NAGAR_NIGAM"],
+    ["नगर पालिका परिषद", "NAGAR_PALIKA_PARISHAD"],
+    ["नगर पंचायत", "NAGAR_PANCHAYAT"],
+    ["NAGAR_PANCHAYAT", "NAGAR_PANCHAYAT"],
+  ]) {
+    body.data[0].entity.nikayType = source;
+    assert.equal(parsePrapatraResponse(body).data[0].entity.nikayType, expected);
+  }
+  body.data[0].entity.nikayType = "unknown";
+  assert.throws(() => parsePrapatraResponse(body), /supported Nagar Nikay type/);
+});
+
+test("district urban totals reject conflicting records with the same body ID", () => {
+  const entity = { entityId: "same", entityType: "nagar-nikay", name: "Synthetic body", district: "Example" };
+  const response = {
+    entityType: "nagar-nikay", generatedAt: "2026-11-03T11:34:00+05:30",
+    page: { pageSize: 2, returned: 2, nextCursor: null },
+    data: [
+      { entity: { ...entity, nikayType: "NAGAR_NIGAM" }, forms: [] },
+      { entity: { ...entity, nikayType: "NAGAR_PANCHAYAT" }, forms: [] },
+    ],
+  };
+  assert.throws(() => buildFactsheetData({ path: "/district/Example", district: "Example", types: ["nagar-nikay"], view: "urban" }, [response]),
+    (error) => error.code === "DUPLICATE_ID" && /cannot be calculated safely/.test(error.message));
+});
+
+for (const wrapped of [false, true]) {
+test(`${wrapped ? "wrapped" : "top-level"} login is shared and renewed once after an expired token`, async () => {
   const keys = ["SFC_API_BASE_URL", "SFC_API_TOKEN", "SFC_API_USERNAME", "SFC_API_PASSWORD", "SFC_API_CACHE_TTL_SECONDS"];
   const previous = keys.map((key) => process.env[key]);
   const oldFetch = globalThis.fetch;
-  process.env.SFC_API_BASE_URL = "https://auth-test.invalid";
+  process.env.SFC_API_BASE_URL = `https://auth-${wrapped ? "wrapped" : "top-level"}-test.invalid`;
   delete process.env.SFC_API_TOKEN;
   process.env.SFC_API_USERNAME = "synthetic-user";
   process.env.SFC_API_PASSWORD = "synthetic-password";
@@ -192,7 +310,8 @@ test("documented login is shared and renewed once after an expired token", async
       loginCount++;
       assert.equal(options.method, "POST");
       assert.deepEqual(JSON.parse(options.body), { username: "synthetic-user", password: "synthetic-password" });
-      return Response.json({ token: `synthetic-token-${loginCount}` });
+      const data = { token: `synthetic-token-${loginCount}`, requiresTwoFactor: false };
+      return Response.json(wrapped ? { success: true, message: "Synthetic login", data } : data);
     }
     assert.equal(url.pathname, "/api/PrapatraData/GetPrapatraData");
     headers.push(options.headers.Authorization);
@@ -221,6 +340,37 @@ test("documented login is shared and renewed once after an expired token", async
       if (previous[index] === undefined) delete process.env[key]; else process.env[key] = previous[index];
     });
   }
+});
+}
+
+test("invalid or unsuccessful login responses are rejected without caching their tokens", async (t) => {
+  const invalid = [
+    null,
+    {},
+    { success: true, data: null },
+    { success: true, data: { token: " " } },
+    { success: true, data: { token: 123 } },
+    { success: false, data: { token: "must-not-use" } },
+    { success: false, token: "must-not-use" },
+    { success: true, data: { token: "must-not-use", requiresTwoFactor: true } },
+  ];
+  let payload;
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json(payload));
+  for (const [index, response] of invalid.entries()) {
+    const config = {
+      baseUrl: `https://invalid-auth-${index}.invalid`,
+      auth: { kind: "credentials", username: "synthetic-user", password: "synthetic-password" },
+      timeoutMs: 1000,
+      cacheTtlMs: 0,
+    };
+    const key = authKey(config);
+    payload = response;
+    await assert.rejects(() => accessToken(config, key, AbortSignal.timeout(1000)),
+      (error) => error.status === 502 && error.code === "INVALID_AUTH_RESPONSE" && !error.message.includes("must-not-use"));
+    payload = { success: true, data: { token: "valid-synthetic-token" } };
+    assert.equal(await accessToken(config, key, AbortSignal.timeout(1000)), "valid-synthetic-token");
+  }
+  assert.equal(fetch.mock.callCount(), invalid.length * 2);
 });
 
 test("page cache coalesces identical requests, is credential-scoped and evicts old entries", async () => {

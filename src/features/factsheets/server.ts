@@ -1,10 +1,16 @@
 import "server-only";
 import { fetchAllPrapatraData, PrapatraApiError } from "@/lib/api/prapatra-client";
-import { apiIdentity, buildApiLocationIndex, resolveApiLocation } from "@/features/locations/api-locations";
+import { apiEntityPath, apiIdentity, buildApiLocationIndex, resolveApiLocation } from "@/features/locations/api-locations";
 import type { EntityId } from "@/lib/domain/entity-domain";
 import type { View } from "./model";
 import { buildFactsheetData, type FactsheetScope } from "./data";
 import { factsheetForms } from "./indicators";
+
+export class AmbiguousDistrictFactsheetError extends PrapatraApiError {
+  constructor(public readonly choices: { name: string; path: string }[]) {
+    super(409, "AMBIGUOUS_DISTRICT", "The department returned multiple Zila Panchayat records for this district. Select a record below; its district details may need verification.");
+  }
+}
 
 function districtName(value: string) {
   const decoded = decodeURIComponent(value);
@@ -41,5 +47,15 @@ export async function loadFactsheet(path: string, view: View, signal?: AbortSign
     district: scope.district, entityId: scope.target?.entityId, forms: scope.forms, lang: "both", includeZero: true, pageSize: 200,
   }, signal)));
   if (responses.every((response) => response.data.length === 0)) throw new PrapatraApiError(404, "NOT_FOUND", "No department records were found for this location.");
+  if (!scope.target && scope.view === "rural" && responses[0].data.length > 1) {
+    const records = responses[0].data;
+    if (new Set(records.map(({ entity }) => entity.entityId)).size !== records.length) {
+      throw new PrapatraApiError(502, "DUPLICATE_ID", "Department records contain duplicate local-body IDs. Contact the portal administrator to verify the records.");
+    }
+    throw new AmbiguousDistrictFactsheetError(records.map(({ entity }) => ({
+      name: entity.name,
+      path: apiEntityPath(entity.entityType, entity.entityId, entity.district),
+    })));
+  }
   return buildFactsheetData(scope, responses);
 }

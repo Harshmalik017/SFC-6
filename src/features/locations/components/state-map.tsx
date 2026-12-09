@@ -1,26 +1,21 @@
 "use client";
 import { useState } from "react";
 import { MousePointerClick } from "lucide-react";
-import { useRouter } from "next/navigation";
 import map from "@/assets/maps/up-map.json";
-import { apiDistrictPath, locationSlug } from "@/features/locations/api-locations";
-export function StateMap({ selectedSlug = "", onSelect, view = "rural", districts: apiDistricts }: { selectedSlug?: string; onSelect?: (slug: string) => void; view?: "rural" | "urban"; districts: string[] }) {
-  const router = useRouter();
+import { locationSlug } from "@/features/locations/api-locations";
+export function StateMap({ selectedSlug = "", onSelect, districts: apiDistricts }: { selectedSlug?: string; onSelect: (slug: string) => void; districts: string[] }) {
   const districts = map.districts.map((district) => {
     const matches = apiDistricts.filter((name) => locationSlug(name) === locationSlug(district.name));
     const apiName = matches.length === 1 ? matches[0] : undefined;
     return { ...district, apiName };
   });
   const [hovered, setHovered] = useState<string | null>(null);
-  const [internalSelected, setInternalSelected] = useState("");
-  const selected = onSelect ? selectedSlug : internalSelected;
+  const selected = selectedSlug;
   const active = hovered ?? selected;
   const selectedDistrict = districts.find((district) => district.apiName === selected);
   const choose = (name?: string) => {
     if (!name) return;
-    if (onSelect) onSelect(name);
-    else setInternalSelected(name);
-    router.push(`${apiDistrictPath(name)}?view=${view}`);
+    onSelect(name);
   };
   return (
     <div>
@@ -30,7 +25,7 @@ export function StateMap({ selectedSlug = "", onSelect, view = "rural", district
           ? <span><b className="text-amber-950">{selectedDistrict.apiName}</b> selected</span>
           : hovered
             ? <b className="text-amber-950">{hovered}</b>
-            : "Select an available district to explore its factsheet."}
+            : "Select an available district to open its Zila Panchayat factsheet."}
       </p>
       <svg viewBox={`0 0 ${map.w} ${map.h}`} className="mx-auto h-auto w-full max-w-4xl" role="group" aria-label="Uttar Pradesh district map">
         {districts.map((district) => {

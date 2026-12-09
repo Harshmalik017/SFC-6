@@ -181,7 +181,10 @@ function parseEntity(
     fail(`${path}.entityType`, "a supported entity type");
   }
   const rawNikayType = text(value, "nikayType", path, true);
-  const nikayType = rawNikayType === "नगरनिगम" || rawNikayType === "नगर निगम" ? "NAGAR_NIGAM" : rawNikayType;
+  const nikayType = rawNikayType === "नगरनिगम" || rawNikayType === "नगर निगम" ? "NAGAR_NIGAM"
+    : rawNikayType === "नगर पालिका परिषद" ? "NAGAR_PALIKA_PARISHAD"
+    : rawNikayType === "नगर पंचायत" ? "NAGAR_PANCHAYAT"
+    : rawNikayType;
   for (const key of ["entityId", "district", "name"]) {
     if (!text(value, key, path)?.trim()) fail(`${path}.${key}`, "nonempty string");
   }

@@ -25,5 +25,5 @@ export const metadata: Metadata = {
   },
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (<html lang="en" className={hind.variable}><body className="flex min-h-screen flex-col font-sans antialiased"><a href="#main-content" className="sr-only fixed left-4 top-4 z-[100] rounded-xl bg-white p-3 text-amber-950 focus:not-sr-only">Skip to content</a><Header /><main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">{children}</main><Footer /></body></html>);
+  return (<html lang="en" data-scroll-behavior="smooth" className={hind.variable}><body className="flex min-h-screen flex-col font-sans antialiased"><a href="#main-content" className="sr-only fixed left-4 top-4 z-[100] rounded-xl bg-white p-3 text-amber-950 focus:not-sr-only">Skip to content</a><Header /><main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">{children}</main><Footer /></body></html>);
 }

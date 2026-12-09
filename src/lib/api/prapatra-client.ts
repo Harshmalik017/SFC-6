@@ -97,8 +97,15 @@ export async function fetchPrapatraPage(
           (validated.district && entity.district.toLocaleLowerCase() !== validated.district.toLocaleLowerCase()))) {
           throw new PrapatraApiError(502, "INVALID_RESPONSE", "The records received do not match your selection. Try again or contact the portal administrator.");
         }
-        if (validated.forms && value.data.some(({ forms }) => forms.some((form) => !validated.forms?.includes(form.formNo)))) {
-          throw new PrapatraApiError(502, "INVALID_RESPONSE", "The forms received do not match your selection. Try again or contact the portal administrator.");
+        if (validated.forms) {
+          const selectedForms = validated.forms;
+          value = {
+            ...value,
+            data: value.data.map((record) => ({
+              ...record,
+              forms: record.forms.filter((form) => selectedForms.includes(form.formNo)),
+            })),
+          };
         }
         if (validated.nikayType && value.data.some(({ entity }) => entity.nikayType !== validated.nikayType)) {
           throw new PrapatraApiError(502, "INVALID_RESPONSE", "The records received do not match the selected Nagar Nikay type. Try again or contact the portal administrator.");

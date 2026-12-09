@@ -14,7 +14,9 @@ POST `/api/PrapatraData/login` and GET `/api/PrapatraData/GetPrapatraData?Entity
 GP `gram-panchayat` 12 forms; KP `kshetra-panchayat` 6; ZP `jila-panchayat` 12; NN `nagar-nikay` 19.
 
 Filters: district, entityId list, forms, fy, lang, includeZero, updatedSince, pageSize and cursor; nikayType only for NN.
-Envelope: entityType, data[] with entity/forms, page and generatedAt. Default pageSize 100; maximum 200. Follow nextCursor only within the selected operation. Contract limit: 120 requests/minute/token; honor Retry-After. The login response is expected to contain a `token` property; the deployment's response wrapper still requires confirmation.
+The deployment can return all forms despite the documented `Forms` filter. The client still sends the selected forms, validates the response and record scope, then retains only requested forms before caching or returning it. Missing forms remain missing; page metadata and source values are unchanged. This compatibility handling does not reduce the upstream payload size.
+Known Hindi Nagar Nikay labels are mapped to their equivalent canonical classifications. If a district returns multiple distinct Zila Panchayat records, the rural district page asks the visitor to select a record rather than guessing. Duplicate IDs, including conflicting Nagar Nikay classifications for the same ID, are rejected with an actionable error; the department must correct or disambiguate them before those locations or totals can be displayed safely.
+Envelope: entityType, data[] with entity/forms, page and generatedAt. Default pageSize 100; maximum 200. Follow nextCursor only within the selected operation. Contract limit: 120 requests/minute/token; honor Retry-After. The deployed login response wraps the token in `{ success: true, data: { token, requiresTwoFactor: false } }`; a top-level `token` remains supported. Unsuccessful responses, missing/blank tokens and pending two-factor challenges are rejected without caching a token.
 
 Preserve row context, ordered/grouped columns, source units, notes/totals/checks and zero/null/omitted distinctions.
 

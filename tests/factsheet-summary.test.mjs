@@ -170,6 +170,17 @@ test("finance cards align years, normalize currency, retain overspending and exp
   assert.doesNotMatch(soloHtml, /Indicators included|Income component|Form 3/);
 });
 
+test("shared missing-amount explanations are hidden without hiding unavailable values or other reasons", () => {
+  const income = { ...base, data: [["-", "-", "-"]] };
+  const spending = { ...income, id: "gram-panchayat-form-4", cat: "Expenditure & Utilisation", title: "Expenditure" };
+  const render = (tables) => renderToStaticMarkup(createElement(FactsheetSummary, { tables, theme: { heading: "" } }));
+  const missing = render([income, spending]);
+  assert.doesNotMatch(missing, /Both income and spending must be reported for this year/);
+  assert.match(missing, /Unavailable/);
+  const zero = render([{ ...income, data: [["0", "0", "0"]] }, { ...spending, data: [["1", "1", "1"]] }]);
+  assert.match(zero, /A positive income is required to calculate this percentage/);
+});
+
 test("merged finance keeps body types separate and retains unmatched groups and periods", () => {
   const income = (group) => ({ ...base, id: `${group}-nagar-nikay-form-5`, title: `${group} / Income`, cols: ["2024-25"], columnKeys: ["2024-25"], data: [["100"]] });
   const spending = { ...base, id: "Nagar Nigam-nagar-nikay-form-7", cat: "Expenditure & Utilisation", title: "Nagar Nigam / Expenditure", cols: ["2025-26"], columnKeys: ["2025-26"], data: [["50"]] };
@@ -230,7 +241,7 @@ test("grant and scheme cards retain years and explicit missing values", () => {
   const html = renderToStaticMarkup(createElement(FactsheetSummary, { tables, theme: { heading: "text-amber-900" } }));
   for (const label of [...tables[1].rows, ...base.cols, "Received", "Used as % of received"]) assert.ok(html.includes(label), label);
   assert.equal((html.match(/<table\b/g) ?? []).length, 0);
-  assert.match(html, /Both received and used amounts must be reported/);
+  assert.doesNotMatch(html, /Both received and used amounts must be reported/);
   assert.doesNotMatch(html, />0<\/td>/);
 });
 
@@ -301,7 +312,7 @@ test("year timelines retain each scheme, chronological periods, amounts, coverag
   assert.match(lists[0][2], />0\.0%/);
   assert.match(lists[0][2], /\[2\/2\]/);
   assert.match(lists[1][2], /Not reported|Unavailable/);
-  assert.equal((html.match(/Both received and used amounts must be reported for this year\./g) ?? []).length, 2);
+  assert.equal((html.match(/Both received and used amounts must be reported for this year\./g) ?? []).length, 1);
   assert.deepEqual(table, before);
 
   const single = renderToStaticMarkup(createElement(FactsheetSummary, { tables: [base], theme: { heading: "" } }));
@@ -559,9 +570,12 @@ test("all factsheet category headings and filters use original form titles inste
     const html = renderToStaticMarkup(createElement(CatFilter, { tables, sections: factsheetSections(tables, level.theme), theme: level.theme }));
     const headings = [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((match) => match[1]).join("");
     const categories = buildSections(tables).flatMap((section) => section.categories);
-    for (const heading of new Set(tables.filter((table) => categories.includes(table.cat)).map((table) => table.formHeading?.hi).filter(Boolean))) {
+    const grantHeadings = new Set(tables.filter((table) => table.cat === "Grants (SFC / CFC)").map((table) => table.formHeading?.hi).filter(Boolean));
+    const combinedGrants = grantHeadings.size > 1;
+    for (const heading of new Set(tables.filter((table) => categories.includes(table.cat) && !(combinedGrants && table.cat === "Grants (SFC / CFC)")).map((table) => table.formHeading?.hi).filter(Boolean))) {
       assert.ok(headings.includes(heading), `${format.id}: ${heading}`);
     }
+    if (combinedGrants) assert.match(headings, /State and Central Finance Commission grants/);
     assert.doesNotMatch(html, /Population and basic details|जनसंख्या एवं सामान्य सूचना|Income and spending/);
     assert.match(headings, /rounded-full/);
   }

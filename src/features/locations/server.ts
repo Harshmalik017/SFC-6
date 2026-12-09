@@ -5,10 +5,12 @@ import { buildApiLocationIndex } from "./api-locations";
 
 export async function loadLocationPage(query: { type: PrapatraEntityType; district?: string; cursor?: string; pageSize?: number; nikayType?: NikayType }, signal?: AbortSignal) {
   if (query.type !== "jila-panchayat" && !query.district) throw new PrapatraApiError(400, "SCOPE_REQUIRED", "Select a district before loading its local bodies.");
-  return fetchPrapatraPage(query.type, {
+  const page = await fetchPrapatraPage(query.type, {
     district: query.district, cursor: query.cursor, nikayType: query.nikayType, forms: [1], lang: "both",
     includeZero: true, pageSize: query.pageSize ?? 25,
   }, signal);
+  buildApiLocationIndex([page]);
+  return page;
 }
 
 export async function loadApiLocations(query: Parameters<typeof loadLocationPage>[0], signal?: AbortSignal) {

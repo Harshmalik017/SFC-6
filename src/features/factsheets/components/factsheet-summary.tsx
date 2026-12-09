@@ -227,7 +227,7 @@ function ComparisonCards({ comparison, heading, color }: { comparison: FinanceCo
         {card.unavailableReason && !sharedReason && <p className="mt-1 text-[11px] leading-snug text-amber-900">{text(card.unavailableReason)}</p>}
       </TimelineYear>)}
     </ol>
-    {sharedReason && <p className="text-[11px] leading-snug text-amber-900">{text(sharedReason)}</p>}
+    {sharedReason && sharedReason !== "Both received and used amounts must be reported for this year." && sharedReason !== "Both income and spending must be reported for this year." && <p className="text-[11px] leading-snug text-amber-900">{text(sharedReason)}</p>}
   </article>;
 }
 
@@ -301,7 +301,9 @@ export function FactsheetSummary({ tables, counts = {}, theme, categories, title
       const Icon = CATEGORY_ICONS[section.category];
       const color = colors[index % colors.length];
       const sourceTables = partTables.filter((table) => section.categories.includes(table.cat));
-      const { en, hi } = categoryTitle(section.category, sourceTables);
+      const subsections = categorySubsections(section.category, sourceTables);
+      const combineGrantHeading = section.category === "Grants (SFC / CFC)" && subsections.length > 1;
+      const { en, hi } = categoryTitle(section.category, combineGrantHeading ? [] : sourceTables);
       const label = [group && text(group), categoryHeading(section.category, sourceTables, language)].filter(Boolean).join(" / ");
       const empty = !section.groups.length && !section.answerTables.length && !section.yearTables.length && !section.comparisons.length;
       return <section key={`${group}|${section.category}`} aria-labelledby={`sec-${sectionId}`} className="min-w-0 space-y-4">
@@ -310,7 +312,7 @@ export function FactsheetSummary({ tables, counts = {}, theme, categories, title
           en={en}
           hi={hi}
           eyebrow={group}
-          subsections={categorySubsections(section.category, sourceTables)}
+          subsections={combineGrantHeading ? [] : subsections}
           icon={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-clay-soft" style={{ background: color }}><Icon aria-hidden="true" className="h-5 w-5" /></span>}
           actions={<>
             {(section.comparisons.length > 0 || section.yearTables.some((table) => table.totalOnly)) && <XlsDownloadButton tables={sourceTables} counts={counts} title={title} label={label} theme={theme} />}
