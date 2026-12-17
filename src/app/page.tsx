@@ -1,19 +1,9 @@
 import Image from "next/image";
 import { DashboardExplorer } from "@/features/locations/components/dashboard-explorer";
-import { loadApiLocations } from "@/features/locations/server";
-import { reportApiFailure } from "@/lib/api/errors";
-import type { ApiLocationIndex } from "@/features/locations/api-locations";
-export const dynamic = "force-dynamic";
+import { masterDistrictNames } from "@/features/locations/master-locations";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const view = (await searchParams).view === "urban" ? "urban" : "rural";
-  let index: ApiLocationIndex | undefined;
-  let error;
-  try {
-    index = await loadApiLocations({ type: "jila-panchayat", pageSize: 200 });
-  } catch (cause) {
-    error = reportApiFailure(cause, "State explorer");
-  }
   return (
     <div className="relative isolate min-h-[calc(100vh-8rem)]">
       <Image
@@ -27,7 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-white/45" />
       <div className="space-y-6">
         <h1 className="sr-only">Uttar Pradesh local-government factsheets</h1>
-        <DashboardExplorer key={view} view={view} initialIndex={index} initialError={error} />
+        <DashboardExplorer key={view} view={view} districts={masterDistrictNames} />
       </div>
     </div>
   );

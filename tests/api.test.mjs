@@ -168,6 +168,9 @@ test("multiple district own-account records require an explicit choice and exact
   assert.deepEqual(choices.map((choice) => choice.name), ["Body one", "Body two"]);
   const selected = await loadFactsheet(choices[0].path, "rural");
   assert.equal(selected.entity.entityId, "one");
+  await assert.rejects(loadFactsheet("/jila-panchayat/Example", "rural"), { code: "AMBIGUOUS_DISTRICT" });
+  records[1].entity.name = "Example";
+  assert.equal((await loadFactsheet("/jila-panchayat/Example", "rural")).entity.entityId, "two");
   records[1].entity.entityId = "one";
   await assert.rejects(() => loadFactsheet("/district/Example", "rural"), (error) => error.code === "DUPLICATE_ID");
 });

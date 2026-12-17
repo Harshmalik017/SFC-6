@@ -22,16 +22,18 @@ Preserve row context, ordered/grouped columns, source units, notes/totals/checks
 
 ## Portal adapters
 - `/api/prapatra/[entityType]`: validated single-page proxy.
-- `/api/locations?type=...&district=...&cursor=...`: one Form 1 page; district required except ZP district discovery; NN-only nikayType is forwarded when selected.
-- `/api/factsheet?path=...&view=rural|urban`: selected body/district transformation; no global discovery.
+- `/api/locations?type=...&district=...&cursor=...`: one scoped Form 1 page; NN-only nikayType is forwarded when selected. The unscoped ZP directory uses a single bounded page (up to 200 records) and does not accept a cursor.
+- `/api/locations/directory?district=...`: all workbook blocks, villages (with their block link), and urban bodies for the selected district. This directory does not indicate which bodies have submitted reports.
+- `/api/factsheet?path=...&view=rural|urban`: selected body/district transformation; no global discovery. A factsheet path with `directory=master` uses its code to resolve a workbook entry first. For those paths, `include=forms` returns only that uniquely identified department record with its available forms.
 - `/api/forms/[entityType]?forms=N`: value-free fields from one returned submission of one form. This is not a guaranteed universal blank schema.
 - `/api/formats/[formatId]`: one retained value-free presentation layout. This is not a department schema endpoint.
 
 Errors use `{ error: { status, code, message, retryAfterSeconds? } }`. Invalid inputs are 400; absent configuration 503; upstream validation/network failures 502; timeouts 504. Authorization/not-found/rate-limit states remain explicit.
+`NO_PRAPATRA_SUBMITTED` (404) is produced only when a successful, complete factsheet lookup finds no matching record. It is distinct from an upstream 404, invalid directory entries, and ambiguous identity.
 
 ## Required backend additions: not implemented endpoints
 Complete paginated/searchable directories including non-reporters; stable district IDs and aliases; verified GP parent KP IDs; complete classifications, active status and boundary/rename effective dates; versioned bilingual blank schemas/stable field IDs; lightweight catalog/count metadata; State summary totals. Historical printed-page navigation additionally requires API page mappings.
 
-Do not invent these endpoint URLs or infer IDs/parents. An optional parentEntityId is honored only when actually returned. Until provided, legacy GP-parent resolution, complete schema parity and scalable/certified State-summary parity remain unavailable. The bounded on-demand State operation is not a replacement for a backend aggregate service or complete eligible-body directory.
+Do not invent these endpoint URLs or infer department IDs/parents. The workbook supplies a browsing hierarchy, not a department-report crosswalk. Until stable report IDs are provided, unresolved name collisions, legacy GP-parent resolution, complete schema parity and scalable/certified State-summary parity remain unavailable.
 
 Entity links from location results include the returned district to disambiguate names. Legacy links without a district still require an unambiguous API result. The sample document contains inconsistent page metadata; the client rejects an incorrect returned count rather than inventing a correction.

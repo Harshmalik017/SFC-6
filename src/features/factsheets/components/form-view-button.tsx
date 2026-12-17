@@ -14,9 +14,10 @@ import { ENTITY_DOMAINS } from "@/lib/domain/entity-domain";
 
 type SelectedEntity = Pick<PrapatraEntity, "entityType" | "entityId" | "district">;
 
-export async function fetchSelectedForms(entity: SelectedEntity, signal: AbortSignal) {
-  const query = new URLSearchParams({ district: entity.district, entityId: entity.entityId, lang: "both", includeZero: "true", pageSize: "200" });
-  const response = await fetch(`/api/prapatra/${entity.entityType}?${query}`, { signal, cache: "no-store" });
+export async function fetchSelectedForms(entity: SelectedEntity, signal: AbortSignal, masterPath?: string) {
+  const endpoint = masterPath ? `/api/factsheet?${new URLSearchParams({ path: masterPath, include: "forms" })}`
+    : `/api/prapatra/${entity.entityType}?${new URLSearchParams({ district: entity.district, entityId: entity.entityId, lang: "both", includeZero: "true", pageSize: "200" })}`;
+  const response = await fetch(endpoint, { signal, cache: "no-store" });
   const body: unknown = await response.json();
   if (!response.ok) {
     const failure = readApiFailure(body, response.status);
@@ -45,7 +46,7 @@ function FormPane({ form: ref }: { form: Pick<FormRef, "type" | "formNo"> }) {
   </>;
 }
 
-function ReportedForms({ entity }: { entity: SelectedEntity }) {
+function ReportedForms({ entity, masterPath }: { entity: SelectedEntity; masterPath?: string }) {
   const { language, text } = useFactsheetLanguage();
   const { entityType, entityId, district } = entity;
   const [forms, setForms] = useState<PrapatraForm[]>();
@@ -55,7 +56,7 @@ function ReportedForms({ entity }: { entity: SelectedEntity }) {
     const controller = new AbortController();
     async function load() {
       try {
-        const received = await fetchSelectedForms({ entityType, entityId, district }, controller.signal);
+        const received = await fetchSelectedForms({ entityType, entityId, district }, controller.signal, masterPath);
         if (!controller.signal.aborted) setForms(received);
       } catch (cause) {
         if (!controller.signal.aborted) setError(apiFailure(cause));
@@ -65,7 +66,7 @@ function ReportedForms({ entity }: { entity: SelectedEntity }) {
     setError(undefined);
     void load();
     return () => controller.abort();
-  }, [entityType, entityId, district, attempt]);
+  }, [entityType, entityId, district, attempt, masterPath]);
   if (error) return <RealtimeApiNotice error={error} onRetry={() => setAttempt((value) => value + 1)} />;
   if (!forms) return <p role="status">{text("Loading selected form…")}</p>;
   const missing = Array.from({ length: ENTITY_DOMAINS[entityType].formCount }, (_, index) => index + 1)
@@ -76,23 +77,23 @@ function ReportedForms({ entity }: { entity: SelectedEntity }) {
   </>;
 }
 
-function FormViewDialog({ title, refs, entity, onClose }: { title: string; refs: FormRef[]; entity?: SelectedEntity; onClose: () => void }) {
+function FormViewDialog({ title, refs, entity, masterPath, onClose }: { title: string; refs: FormRef[]; entity?: SelectedEntity; masterPath?: string; onClose: () => void }) {
   const { text } = useFactsheetLanguage();
   const formats = [...new Set(refs.map((ref) => ref.type))].flatMap((type) =>
     Array.from({ length: ENTITY_DOMAINS[type].formCount }, (_, index) => ({ type, formNo: index + 1 })));
   return <Dialog title={`${text(title)} - ${text("Complete form")}`} heading={<p className="text-xs">{entity ? text("Department forms for the selected local body") : text("Blank example layouts; labels may vary by location. No reported values.")}</p>} closeLabel={text("Close forms")} onClose={onClose}>
-    {entity ? <ReportedForms entity={entity} /> : formats.map((ref) => <section key={`${ref.type}-${ref.formNo}`} aria-label={`Form ${ref.formNo} - ${ref.type}`} className="space-y-3">
+    {entity ? <ReportedForms entity={entity} masterPath={masterPath} /> : formats.map((ref) => <section key={`${ref.type}-${ref.formNo}`} aria-label={`Form ${ref.formNo} - ${ref.type}`} className="space-y-3">
       <FormPane form={ref} />
     </section>)}
   </Dialog>;
 }
 
-export function FormViewButton({ title, refs, entity }: { title: string; refs: FormRef[]; entity?: SelectedEntity }) {
+export function FormViewButton({ title, refs, entity, masterPath }: { title: string; refs: FormRef[]; entity?: SelectedEntity; masterPath?: string }) {
   const [open, setOpen] = useState(false);
   const { text } = useFactsheetLanguage();
   if (!refs.length && !entity) return null;
   return <>
     <Button type="button" variant="outline" className="shrink-0 border-blue-600 bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-blue-500" onClick={() => setOpen(true)}><Eye className="h-4 w-4 shrink-0" aria-hidden="true" />{text("View Form")}</Button>
-    {open && <FormViewDialog title={title} refs={refs} entity={entity} onClose={() => setOpen(false)} />}
+    {open && <FormViewDialog title={title} refs={refs} entity={entity} masterPath={masterPath} onClose={() => setOpen(false)} />}
   </>;
 }

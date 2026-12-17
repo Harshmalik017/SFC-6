@@ -1,86 +1,65 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { MousePointerClick } from "lucide-react";
 import map from "@/assets/maps/up-map.json";
-import { locationSlug } from "@/features/locations/api-locations";
-export function StateMap({ selectedSlug = "", onSelect, districts: apiDistricts }: { selectedSlug?: string; onSelect: (slug: string) => void; districts: string[] }) {
-  const districts = map.districts.map((district) => {
-    const matches = apiDistricts.filter((name) => locationSlug(name) === locationSlug(district.name));
-    const apiName = matches.length === 1 ? matches[0] : undefined;
-    return { ...district, apiName };
-  });
+import { districtLocationKey, zilaDistrictPath } from "../api-locations";
+
+export function StateMap({ districts, selectedDistrict }: {
+  districts: string[]; selectedDistrict: string;
+}) {
+  const districtNames = new Map(districts.map((name) => [districtLocationKey(name), name]));
+  const shapes = map.districts.map((district) => ({
+    ...district,
+    match: districtNames.get(districtLocationKey(district.name)),
+  }));
   const [hovered, setHovered] = useState<string | null>(null);
-  const selected = selectedSlug;
-  const active = hovered ?? selected;
-  const selectedDistrict = districts.find((district) => district.apiName === selected);
-  const choose = (name?: string) => {
-    if (!name) return;
-    onSelect(name);
-  };
   return (
     <div>
-      <p className="mb-3 flex items-center gap-2 text-sm text-amber-900/65">
-        <MousePointerClick className="h-4 w-4 text-orange-600" />
-        {selectedDistrict
-          ? <span><b className="text-amber-950">{selectedDistrict.apiName}</b> selected</span>
-          : hovered
-            ? <b className="text-amber-950">{hovered}</b>
-            : "Select an available district to open its Zila Panchayat factsheet."}
+      <p className="mb-3 flex items-center justify-end gap-2 text-right text-sm font-semibold text-red-700">
+        <MousePointerClick className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className={hovered || selectedDistrict ? undefined : "motion-safe:animate-pulse"}>
+          {hovered ?? (selectedDistrict ? `${selectedDistrict} selected` : "Select a district to open its Zila Panchayat factsheet.")}
+        </span>
       </p>
       <svg viewBox={`0 0 ${map.w} ${map.h}`} className="mx-auto h-auto w-full max-w-4xl" role="group" aria-label="Uttar Pradesh district map">
-        {districts.map((district) => {
-          const isSelected = selected === district.apiName;
-          const isHovered = active === district.apiName;
-          const muted = Boolean(selected) && !isSelected;
-          return (
+        {shapes.map((district) => {
+          const { match, name } = district;
+          const isSelected = !!match && match === selectedDistrict;
+          const path = (
             <path
-              key={district.slug}
               d={district.d}
-              tabIndex={district.apiName ? 0 : -1}
-              role="button"
-              aria-label={district.apiName ? `Select ${district.apiName}` : `${district.name}: district record unavailable`}
-              aria-disabled={!district.apiName}
-              aria-pressed={isSelected}
-              onMouseEnter={() => setHovered(district.apiName ?? `${district.name} (district record unavailable)`)}
+              onMouseEnter={() => setHovered(match ? name : `${name} (district record unavailable)`)}
               onMouseLeave={() => setHovered(null)}
-              onFocus={() => setHovered(district.apiName ?? null)}
-              onBlur={() => setHovered(null)}
-              onClick={() => {
-                choose(district.apiName);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  choose(district.apiName);
-                }
-              }}
-              className={`${district.apiName ? "cursor-pointer fill-amber-100" : "cursor-not-allowed fill-stone-200"} stroke-white transition-opacity duration-200 focus-visible:fill-orange-200 focus-visible:stroke-orange-700 focus-visible:[stroke-width:3px] ${muted ? "opacity-20" : "opacity-100"} ${isSelected ? "stroke-orange-600" : isHovered ? "stroke-orange-400" : "stroke-white"}`}
-              strokeWidth={isSelected ? 3.5 : isHovered ? 2.5 : 1.5}
+              className={`${match ? "cursor-pointer fill-amber-100" : "fill-stone-200"} group-focus-visible:stroke-orange-700 group-focus-visible:[stroke-width:3px] ${isSelected ? "stroke-orange-600" : "stroke-white group-hover:stroke-orange-400"}`}
+              strokeWidth={isSelected ? 3.5 : 1.5}
             />
           );
+          if (match) return (
+            <Link key={district.slug} href={zilaDistrictPath(match)} prefetch={false} aria-label={`Open ${name} Zila Panchayat factsheet`}
+              onFocus={() => setHovered(name)} onBlur={() => setHovered(null)} className="group">
+              {path}
+            </Link>
+          );
+          return <g key={district.slug} aria-label={`${name}: district record unavailable`}>{path}</g>;
         })}
-        {districts.map((district) => {
-          const isSelected = selected === district.apiName;
-          const isActive = active === district.apiName;
-          const muted = Boolean(selected) && !isSelected;
-          return (
+        {shapes.map((district) => (
             <text
               key={district.slug}
               x={district.cx}
               y={district.cy}
               textAnchor="middle"
               dominantBaseline="middle"
-              fontSize={isActive ? 11 : 8}
-              fontWeight={isActive ? 700 : 500}
+              fontSize={8}
+              fontWeight={500}
               style={{ pointerEvents: "none", paintOrder: "stroke" }}
-              stroke={isSelected ? "#fffaf0" : "#fffaf0"}
+              stroke="#fffaf0"
               strokeWidth={2.5}
-              className={`fill-amber-950 transition-opacity duration-200 ${muted ? "opacity-15 [filter:blur(0.5px)]" : "opacity-100"}`}
+              className="fill-amber-950"
             >
-              {district.apiName ?? district.name}
+              {district.name}
             </text>
-          );
-        })}
+        ))}
       </svg>
     </div>
   );

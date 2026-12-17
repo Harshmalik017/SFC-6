@@ -1,25 +1,46 @@
-"use client";
 import Link from "next/link";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { RealtimeApiNotice } from "@/components/shared/realtime-api-notice";
-import type { PrapatraEntityType } from "@/lib/api/prapatra-types";
-import { useLocations } from "./use-locations";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { SelectOption } from "@/components/ui/themed-select";
+import type { DistrictDirectory } from "../district-directory";
 
-export function LocationChildren({ district, type, parentId }: { district: string; type: PrapatraEntityType; parentId?: string }) {
-  const { index, error, loading, load } = useLocations();
-  const [opened, setOpened] = useState(false);
-  const locations = index?.locations.filter((location) => !parentId || !location.parentEntityId || location.parentEntityId === parentId) ?? [];
-  const cursor = index?.pages[type]?.nextCursor;
-  return <details className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4" onToggle={(event) => {
-    if (event.currentTarget.open && !opened) { setOpened(true); void load(type, district); }
-  }}>
-    <summary className="cursor-pointer font-semibold">Browse {type === "kshetra-panchayat" ? "Blocks" : type === "gram-panchayat" ? "Gram Panchayats" : "Nagar Nikay"}</summary>
-    {loading && <p role="status" className="mt-3 text-sm">Loading selected locations…</p>}
-    {error && <RealtimeApiNotice className="mt-3" error={error} onRetry={() => void load(type, district)} />}
-    {parentId && <p className="mt-3 text-xs">Some Gram Panchayats are listed for the district because their block is not confirmed.</p>}
-    <div className="mt-3 flex flex-wrap gap-2">{locations.map((location) => <Link prefetch={false} key={location.path} href={location.path} className="rounded-full border border-amber-200 bg-white px-3 py-1.5 text-sm hover:underline">{location.entity.name}{parentId && !location.parentEntityId ? " (block not confirmed)" : ""}</Link>)}</div>
-    {index && !locations.length && <p className="mt-3 text-sm">No matching local bodies are listed on this page.</p>}
-    {cursor && <Button className="mt-3" variant="outline" disabled={loading} onClick={() => void load(type, district, cursor)}>More locations</Button>}
-  </details>;
+function LocationPills({ options }: { options: SelectOption[] }) {
+  if (!options.length) return <p className="text-sm text-amber-900">No locations listed.</p>;
+  return <ul className="flex flex-wrap gap-2">
+    {options.map(({ name, slug }) => <li key={slug}>
+      <Link prefetch={false} href={slug} className="inline-flex rounded-full border border-orange-200 bg-white px-3 py-1.5 text-sm font-medium text-amber-950 shadow-sm hover:border-orange-400 hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-500">{name}</Link>
+    </li>)}
+  </ul>;
+}
+
+function LocationCard({ label, children }: { label: string; children: React.ReactNode }) {
+  return <Card>
+    <CardHeader><CardTitle className="text-base">{label}</CardTitle></CardHeader>
+    <CardContent>{children}</CardContent>
+  </Card>;
+}
+
+export function LocationChildren({ directory, block }: { directory: DistrictDirectory; block?: string }) {
+  const heading = block !== undefined ? "Explore Gram Panchayats in this Kshetra Panchayat" : "Explore local bodies in this district";
+  const villagesByBlock = new Map<string, SelectOption[]>();
+  for (const village of directory.villages) {
+    const group = villagesByBlock.get(village.block);
+    if (group) group.push(village);
+    else villagesByBlock.set(village.block, [village]);
+  }
+  return <section aria-label={heading} className="space-y-3">
+    <h2 className="text-lg font-bold text-amber-950">{heading}</h2>
+    {block === undefined && <LocationCard label="Kshetra Panchayat"><LocationPills options={directory.blocks} /></LocationCard>}
+    <LocationCard label="Gram Panchayat">
+      {block !== undefined ? (block
+        ? <LocationPills options={villagesByBlock.get(block) ?? []} />
+        : <p className="text-sm text-amber-900">The workbook does not uniquely identify this Kshetra Panchayat.</p>)
+        : directory.villages.length ? <div className="max-h-80 space-y-4 overflow-y-auto overscroll-contain p-1" role="region" aria-label="Gram Panchayats by Kshetra Panchayat" tabIndex={0}>
+          {directory.blocks.map(({ slug, name }) => <div key={slug}>
+            <h3 className="mb-2 text-sm font-semibold text-amber-900">{name}</h3>
+            <LocationPills options={villagesByBlock.get(slug) ?? []} />
+          </div>)}
+        </div> : <LocationPills options={[]} />}
+    </LocationCard>
+    {block === undefined && <LocationCard label="Urban Local Body"><LocationPills options={directory.urban} /></LocationCard>}
+  </section>;
 }

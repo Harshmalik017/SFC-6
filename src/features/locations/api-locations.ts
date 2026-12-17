@@ -13,24 +13,24 @@ export type ApiLocationIndex = {
 export const apiEntityPath = (type: EntityId, id: string, district?: string) =>
   `/factsheet/${type}/${encodeURIComponent(id)}${district ? `?${new URLSearchParams({ district })}` : ""}`;
 export const apiDistrictPath = (district: string) => `/district/${encodeURIComponent(district)}`;
+export const zilaDistrictPath = (district: string) => `/jila-panchayat/${encodeURIComponent(district)}`;
 export const locationSlug = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
-export function uniqueZilaForDistrict(index: ApiLocationIndex | undefined, district: string) {
-  if (index?.pages["jila-panchayat"]?.nextCursor !== null) return undefined;
-  const matches = index.locations.filter((location) =>
-    location.entity.entityType === "jila-panchayat" &&
-    location.entity.district.trim().toLocaleLowerCase() === district.trim().toLocaleLowerCase());
-  if (matches.length === 1) return matches[0];
-  const namedMatches = matches.filter(({ entity }) =>
-    entity.name.trim().toLocaleLowerCase() === district.trim().toLocaleLowerCase());
-  return namedMatches.length === 1 ? namedMatches[0] : undefined;
+const mapDistrictAliases: Record<string, string> = {
+  budaun: "badaun",
+  shrawasti: "shravasti",
+  "rae-bareli": "raebareli",
+  bhadohi: "sant-ravidas-nagar",
+};
+
+export function districtLocationKey(name: string) {
+  const slug = locationSlug(name);
+  return (Object.hasOwn(mapDistrictAliases, slug) ? mapDistrictAliases[slug] : slug).replace(/-/g, "");
 }
 
-export function explorerDestination(view: "rural" | "urban", zilaPath: string, second: string, bodyPath: string) {
+export function explorerDestination(view: "rural" | "urban", zilaPath: string, block: string, bodyPath: string) {
   if (!zilaPath) return "";
-  if (bodyPath) return bodyPath;
-  if (view === "urban") return "";
-  return second.startsWith("/factsheet/") ? second : second ? "" : zilaPath;
+  return view === "urban" ? bodyPath : block ? bodyPath || block : zilaPath;
 }
 
 export function apiIdentity(path: string) {

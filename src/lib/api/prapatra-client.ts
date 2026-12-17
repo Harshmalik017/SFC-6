@@ -90,6 +90,7 @@ export async function fetchPrapatraPage(
         try {
           value = parsePrapatraResponse(await response.json());
         } catch {
+          activeSignal.throwIfAborted();
           throw new PrapatraApiError(502, "INVALID_RESPONSE", "The department records could not be displayed correctly. Try again or contact the portal administrator.");
         }
         if (value.entityType !== type || value.data.some(({ entity }) =>
